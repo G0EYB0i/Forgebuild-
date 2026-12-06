@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skyforge — Multiplayer Sandbox</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;image-rendering:pixelated;background:#8bd4e8}
+.panel{position:fixed;background:#111b2ddd;border:1px solid #52647e;border-radius:10px;padding:10px;box-shadow:0 8px 28px #0006}
+#top{top:12px;left:12px;display:flex;gap:10px;align-items:center}
+#stats{top:12px;right:12px;min-width:190px}
+#inventory{right:12px;top:115px;width:260px;display:none;max-height:70vh;overflow:auto}
+#craft{left:12px;top:115px;width:270px;display:none;max-height:70vh;overflow:auto}
+#hotbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
+.slot{width:52px;height:52px;background:#17243a;border:2px solid #64748b;border-radius:8px;display:grid;place-items:center;position:relative;font-size:23px}
+.slot small{position:absolute;bottom:1px;right:4px;font-size:10px;color:#dbeafe}
+.slot.sel{border-color:#ffe082;box-shadow:0 0 0 2px #f59e0b66}
+button{background:#29415e;color:#fff;border:1px solid #6b83a2;border-radius:6px;padding:6px 9px;cursor:pointer;margin:2px}
+button:hover{background:#3b5b7d}.muted{color:#a9bbd3;font-size:12px}.line{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #ffffff14}
+#notice{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#111b2ddd;padding:8px 14px;border-radius:8px;pointer-events:none}
+#login{position:fixed;inset:0;background:#0c1422dd;display:grid;place-items:center;z-index:5}
+#login>div{background:#17243a;padding:28px;border:1px solid #7186a5;border-radius:14px;width:min(360px,90vw)}
+input{background:#0c1422;color:white;border:1px solid #7186a5;border-radius:6px;padding:9px;width:100%;margin:8px 0}
+h2,h3{margin:4px 0 10px}#help{left:12px;bottom:12px;max-width:330px}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="login"><div><h2>☁️ SKYFORGE</h2><p class="muted">A shared world of crafting, exploring and strange technology.</p><input id="name" maxlength="16" placeholder="Choose a player name" value="Wanderer"><button id="join">Enter world</button><p class="muted">Run the server and share its address with friends to play together.</p></div></div>
+<div id="top" class="panel"><b>SKYFORGE</b><button id="invBtn">Inventory [E]</button><button id="craftBtn">Crafting [C]</button><button id="mapBtn">Map [M]</button></div>
+<div id="stats" class="panel"><b>Explorer</b><div id="statText" class="muted">Connect to begin</div><div class="muted">❤️ <span id="hp">100</span> &nbsp; ✦ Level <span id="level">1</span></div></div>
+<div id="inventory" class="panel"><h3>🎒 Inventory & Gear</h3><div id="items"></div><hr><b>Equipment</b><div id="gear"></div><p class="muted">Click an item to select it. Click gear to equip.</p></div>
+<div id="craft" class="panel"><h3>⚒ Crafting Bench</h3><div id="recipes"></div></div>
+<div id="help" class="panel muted">A/D or ←/→ move · Space jump · Left click mine · Right click place · E inventory · C craft · G grapple · Shift glide · 1–8 hotbar</div>
+<div id="hotbar"></div><div id="notice">Explore. Build. Discover.</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io(), canvas=document.querySelector("#game"),ctx=canvas.getContext("2d");
+const TILE=32, W=180,H=90; let world=[],players={},drops=[],structures={},me=null,myId=null,camera={x:0,y:0};
+let keys={},mouse={x:0,y:0,down:false},facing=1,selected=0,showMap=false,inventoryOpen=false,craftOpen=false;
+let inventory={wood:12,stone:8,dirt:20,grass:0,copper_ore:2,copper_ingot:0,crystal:0,fiber:8,leather:0,gel:0,plank:0,rope:0,iron_ore:0,iron_ingot:0,star_shard:0};
+let gear={head:null,chest:null,legs:null,feet:null,tool:"stone_pick",back:null};
+let hp=100,xp=0,level=1,grapple=null,gliding=false,attackCooldown=0;
+const items={
+grass:["🌱","Grass"],dirt:["🟫","Dirt"],stone:["🪨","Stone"],wood:["🪵","Wood"],plank:["🪚","Planks"],fiber:["🌿","Fiber"],rope:["🪢","Rope"],copper_ore:["🟠","Copper ore"],copper_ingot:["🟧","Copper ingot"],iron_ore:["⚙️","Iron ore"],iron_ingot:["🔩","Iron ingot"],crystal:["💎","Sky crystal"],star_shard:["✨","Star shard"],leather:["🟤","Leather"],gel:["🟢","Jelly"],wood_pick:["⛏️","Wood pickaxe"],stone_pick:["⚒️","Stone pickaxe"],copper_sword:["🗡️","Copper sword"],grappling_hook:["🪝","Grappling hook"],glider:["🪂","Cloud glider"],wood_helmet:["🪖","Wood helmet"],copper_chest:["🦺","Copper chestplate"],swift_boots:["🥾","Swift boots"],lantern:["🏮","Glow lantern"],campfire:["🔥","Campfire"],workbench:["🛠️","Workbench"],wall:["🧱","Wall"],platform:["🪵","Platform"],healing_potion:["🧪","Healing tonic"],storm_bow:["🏹","Storm bow"],wind_totem:["🌪️","Wind totem"],void_blink:["🌀","Void blink"]
+};
+const recipes=[
+["plank","Planks",{"wood":2},2],["rope","Rope",{"fiber":3},2],["wood_pick","Wood pickaxe",{"wood":5,"plank":3},1],
+["stone_pick","Stone pickaxe",{"wood":3,"stone":8},1],["copper_ingot","Copper ingot",{"copper_ore":2},1],
+["iron_ingot","Iron ingot",{"iron_ore":2},1],["copper_sword","Copper sword",{"copper_ingot":4,"wood":2},1],
+["grappling_hook","Grappling hook",{"iron_ingot":2,"rope":4},1],["glider","Cloud glider",{"fiber":8,"rope":3,"wood":4,"crystal":1},1],
+["wood_helmet","Wood helmet",{"wood":8,"fiber":3},1],["copper_chest","Copper chestplate",{"copper_ingot":8,"leather":3},1],
+["swift_boots","Swift boots",{"leather":5,"fiber":4},1],["lantern","Glow lantern",{"copper_ingot":2,"crystal":1},1],
+["campfire","Campfire",{"wood":6,"stone":4},1],["workbench","Workbench",{"wood":10,"stone":4},1],
+["healing_potion","Healing tonic",{"gel":2,"crystal":1},1],["storm_bow","Storm bow",{"wood":6,"rope":4,"star_shard":1},1],
+["wind_totem","Wind totem",{"crystal":2,"iron_ingot":2,"fiber":5},1],["void_blink","Void blink charm",{"star_shard":3,"crystal":4,"copper_ingot":2},1]
+];
+const tileColors={1:"#58a65c",2:"#936744",3:"#8794a5",4:"#d17a42",5:"#343b4d",6:"#b48a57",7:"#6b8fb5",8:"#a98bd4"};
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}addEventListener("resize",resize);resize();
+function notify(t){const n=document.querySelector("#notice");n.textContent=t;n.style.opacity=1;clearTimeout(notify.t);notify.t=setTimeout(()=>n.style.opacity=0,2200)}
+function count(k){return inventory[k]||0}
+function add(k,n=1){inventory[k]=(inventory[k]||0)+n;renderUI()}
+function can(cost){return Object.entries(cost).every(([k,n])=>count(k)>=n)}
+function spend(cost){for(const [k,n] of Object.entries(cost))inventory[k]-=n}
+function renderUI(){
+ const itemKeys=Object.keys(inventory).filter(k=>inventory[k]>0);
+ document.querySelector("#items").innerHTML=itemKeys.map(k=>`<div class="line"><span>${items[k]?.[0]||"📦"} ${items[k]?.[1]||k}</span><b>${inventory[k]}</b></div>`).join("")||"Empty";
+ document.querySelector("#gear").innerHTML=Object.entries(gear).map(([s,v])=>`<div class="line"><span>${s}</span><b>${v?items[v]?.[1]||v:"Empty"}</b></div>`).join("");
+ document.querySelector("#recipes").innerHTML=recipes.map(([id,name,cost,n])=>`<div class="line"><span>${items[id]?.[0]||"⚒"} ${name}<br><small class="muted">${Object.entries(cost).map(([k,v])=>`${items[k]?.[1]||k} ×${v}`).join(", ")}</small></span><button ${can(cost)?"":"disabled"} onclick="craft('${id}')">Make</button></div>`).join("");
+ document.querySelector("#hotbar").innerHTML=hotbar.map((k,i)=>`<div class="slot ${i===selected?"sel":""}" onclick="selected=${i};renderUI()">${items[k]?.[0]||"＋"}<small>${i+1}</small></div>`).join("");
+ document.querySelector("#hp").textContent=hp;document.querySelector("#level").textContent=level;
+}
+let hotbar=["stone_pick","dirt","stone","wood","grappling_hook","glider","campfire","healing_potion"];
+window.craft=id=>{const r=recipes.find(r=>r[0]===id);if(!r||!can(r[2]))return;spend(r[2]);add(id,r[3]);notify("Crafted "+(items[id]?.[1]||id));};
+window.selected=selected;
+function toggle(which){if(which==="inv"){inventoryOpen=!inventoryOpen;document.querySelector("#inventory").style.display=inventoryOpen?"block":"none"}if(which==="craft"){craftOpen=!craftOpen;document.querySelector("#craft").style.display=craftOpen?"block":"none"}}
+document.querySelector("#invBtn").onclick=()=>toggle("inv");document.querySelector("#craftBtn").onclick=()=>toggle("craft");
+document.querySelector("#join").onclick=()=>{socket.emit("join",document.querySelector("#name").value);document.querySelector("#login").style.display="none"};
+socket.on("init",d=>{myId=d.id;world=d.world;players=d.players;drops=d.drops;structures=d.structures;me=players[myId];renderUI();notify("Welcome to the shared world!")});
+socket.on("playerJoin",p=>players[p.id]=p);socket.on("playerMove",p=>players[p.id]=p);socket.on("playerLeave",id=>delete players[id]);
+socket.on("tileUpdate",d=>{world[d.y][d.x]=d.tile;if(d.drop)drops.push(d.drop)});
+socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));socket.on("picked",k=>add(k));
+socket.on("structureUpdate",d=>structures[d.key]=d.value);
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();
+ if(e.key.toLowerCase()==="e")toggle("inv");if(e.key.toLowerCase()==="c")toggle("craft");if(e.key.toLowerCase()==="m")showMap=!showMap;
+ if("12345678".includes(e.key)){selected=Number(e.key)-1;renderUI()}if(e.key.toLowerCase()==="g")useGrapple();});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener("mousemove",e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+canvas.addEventListener("mousedown",e=>{if(!me)return;mouse.down=true;if(e.button===0)mineOrUse();if(e.button===2)placeTile()});
+canvas.addEventListener("mouseup",()=>mouse.down=false);canvas.addEventListener("contextmenu",e=>e.preventDefault());
+function tileAt(px,py){return {x:Math.floor(px/TILE),y:Math.floor(py/TILE)}}
+function mineOrUse(){
+ const wx=mouse.x+camera.x,wy=mouse.y+camera.y,t=tileAt(wx,wy);
+ if(Math.hypot(wx-(me.x+12),wy-(me.y+16))>150)return;
+ const tile=world[t.y]?.[t.x];if(tile){socket.emit("break",t);return}
+ const item=hotbar[selected];
+ if(item==="healing_potion"&&count(item)){inventory[item]--;hp=Math.min(100,hp+35);notify("Restored health");renderUI()}
+ if(item==="campfire"||item==="workbench"||item==="lantern"||item==="wind_totem"){if(count(item)){inventory[item]--;socket.emit("structure",{kind:item,x:t.x,y:t.y});renderUI()}}
+ if(item==="void_blink"&&count(item)){inventory[item]--;me.x=wx;me.y=wy;notify("Void blink!");}
+}
+function placeTile(){const wx=mouse.x+camera.x,wy=mouse.y+camera.y,t=tileAt(wx,wy),item=hotbar[selected];if(!me||Math.hypot(wx-me.x,wy-me.y)>150)return;
+ const map={dirt:2,stone:3,grass:1,wall:6,platform:7};let tile=map[item];if(tile&&count(item)>0){inventory[item]--;socket.emit("place",{...t,tile});renderUI()}}
+function useGrapple(){if(!me)return;if(count("grappling_hook")||gear.tool==="grappling_hook"){const tx=mouse.x+camera.x,ty=mouse.y+camera.y;grapple={x:tx,y:ty};notify("Grapple engaged");}}
+function draw(){
+ const w=innerWidth,h=innerHeight;if(!me){requestAnimationFrame(draw);return}
+ camera.x=Math.max(0,Math.min(W*TILE-w,me.x-w/2));camera.y=Math.max(0,Math.min(H*TILE-h,me.y-h/2));
+ ctx.clearRect(0,0,w,h);let sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,"#78c8e5");sky.addColorStop(1,"#d9eff0");ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ const sx=Math.floor(camera.x/TILE),sy=Math.floor(camera.y/TILE),ex=Math.min(W,sx+Math.ceil(w/TILE)+2),ey=Math.min(H,sy+Math.ceil(h/TILE)+2);
+ for(let y=sy;y<ey;y++)for(let x=sx;x<ex;x++){const t=world[y][x];if(t){ctx.fillStyle=tileColors[t]||"#777";ctx.fillRect(x*TILE-camera.x,y*TILE-camera.y,TILE,TILE);ctx.strokeStyle="#0002";ctx.strokeRect(x*TILE-camera.x,y*TILE-camera.y,TILE,TILE);if(t===4){ctx.fillStyle="#ffb36b";ctx.fillRect(x*TILE-camera.x+10,y*TILE-camera.y+10,10,10)}}}
+ for(const [key,s] of Object.entries(structures)){let [x,y]=key.split(",").map(Number);if(x<sx-2||x>ex||y<sy-2||y>ey)continue;ctx.font="24px sans-serif";ctx.fillText(({campfire:"🔥",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",x*TILE-camera.x,y*TILE-camera.y+25)}
+ for(const d of drops){ctx.font="17px sans-serif";ctx.fillText(items[d.item]?.[0]||"✦",d.x-camera.x,d.y-camera.y)}
+ if(grapple){ctx.strokeStyle="#f5e6a8";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(me.x-camera.x+12,me.y-camera.y+12);ctx.lineTo(grapple.x-camera.x,grapple.y-camera.y);ctx.stroke();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(grapple.x-camera.x,grapple.y-camera.y,5,0,7);ctx.fill()}
+ for(const p of Object.values(players)){const px=p.x-camera.x,py=p.y-camera.y;ctx.fillStyle=p.color||"#e9a";ctx.fillRect(px,py,24,30);ctx.fillStyle="#172033";ctx.fillRect(px+5,py+7,4,4);ctx.fillRect(px+15,py+7,4,4);ctx.fillStyle="#102033";ctx.font="12px system-ui";ctx.textAlign="center";ctx.fillText(p.name,px+12,py-7)}
+ if(gliding){ctx.fillStyle="#eafaff";ctx.beginPath();ctx.moveTo(me.x-camera.x-18,me.y-camera.y+4);ctx.lineTo(me.x-camera.x+12,me.y-camera.y-24);ctx.lineTo(me.x-camera.x+42,me.y-camera.y+4);ctx.fill()}
+ if(showMap){ctx.fillStyle="#101827dd";ctx.fillRect(20,80,Math.min(420,w-40),190);ctx.fillStyle="#d9efff";ctx.font="14px system-ui";ctx.fillText("WORLD MAP — your position is marked",32,102);const mw=Math.min(390,w-64);ctx.fillStyle="#567";ctx.fillRect(32,115,mw,130);ctx.fillStyle="#f9d66b";ctx.fillRect(32+me.x/(W*TILE)*mw-3,115+me.y/(H*TILE)*130-3,7,7)}
+ requestAnimationFrame(draw)
+}
+let last=0;function physics(ts){if(!me){requestAnimationFrame(physics);return}let dt=Math.min(.04,(ts-last)/1000||.016);last=ts;
+ const left=keys.a||keys.arrowleft,right=keys.d||keys.arrowright,jump=keys[" "]||keys.w||keys.arrowup;
+ me.vx=(right-left)*220;if(left)facing=-1;if(right)facing=1;
+ gliding=!!(keys.shift&&gear.back==="glider"||keys.shift&&count("glider")>0);
+ if(jump&&me.onGround){me.vy=-480;me.onGround=false}
+ if(grapple){let dx=grapple.x-me.x,dy=grapple.y-me.y,dist=Math.hypot(dx,dy);me.vx+=dx/(dist||1)*700*dt;me.vy+=dy/(dist||1)*700*dt;if(dist<30)grapple=null}
+ me.vy+= (gliding?450:1100)*dt;if(gliding)me.vy=Math.min(me.vy,110);
+ me.x+=me.vx*dt;me.y+=me.vy*dt;me.x=Math.max(0,Math.min(W*TILE-30,me.x));
+ const tx=Math.floor((me.x+12)/TILE),ty=Math.floor((me.y+30)/TILE);
+ me.onGround=false;if(world[ty]?.[tx]||world[ty]?.[tx+1]){me.y=ty*TILE-30;me.vy=0;me.onGround=true}
+ if(me.y>H*TILE-50){me.y=H*TILE-50;me.vy=0;me.onGround=true}
+ for(const d of drops){if(Math.hypot(d.x-me.x,d.y-me.y)<35)socket.emit("dropPickup",d.id)}
+ if(ts%90<20)socket.emit("move",{x:me.x,y:me.y,vx:me.vx,vy:me.vy,facing});
+ document.querySelector("#statText").textContent=`x ${Math.floor(me.x/TILE)} · y ${Math.floor(me.y/TILE)} · ${gliding?"Gliding":"Exploring"}`;
+ requestAnimationFrame(physics)
+}
+renderUI();requestAnimationFrame(draw);requestAnimationFrame(physics);
+</script></body></html>
