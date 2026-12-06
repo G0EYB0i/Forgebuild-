@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -13,7 +12,7 @@ body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidd
 #top{top:12px;left:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #stats{top:12px;right:12px;min-width:190px}
 #inventory{right:12px;top:115px;width:260px;display:none;max-height:70vh;overflow:auto}
-#craft{left:12px;top:115px;width:270px;display:none;max-height:70vh;overflow:auto}
+#craft{left:12px;top:115px;width:290px;display:none;max-height:70vh;overflow:auto}
 #hotbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:5px}
 .slot{width:52px;height:52px;background:#17243a;border:2px solid #64748b;border-radius:8px;display:grid;place-items:center;position:relative;font-size:23px;cursor:pointer}
 .slot small{position:absolute;bottom:1px;right:4px;font-size:10px;color:#dbeafe}
@@ -28,7 +27,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 #login>div{background:#17243a;padding:28px;border:1px solid #7186a5;border-radius:14px;width:min(360px,90vw)}
 input{background:#0c1422;color:white;border:1px solid #7186a5;border-radius:6px;padding:9px;width:100%;margin:8px 0}
 h2,h3{margin:4px 0 10px}
-#help{left:12px;bottom:12px;max-width:330px}
+#help{left:12px;bottom:12px;max-width:360px}
 </style>
 </head>
 <body>
@@ -41,7 +40,7 @@ h2,h3{margin:4px 0 10px}
 <p class="muted">A shared world of crafting, exploring and strange technology.</p>
 <input id="name" maxlength="16" placeholder="Choose a player name" value="Wanderer">
 <button id="join">Enter world</button>
-<p class="muted">Build, explore and discover.</p>
+<p class="muted">Start with nothing. Gather resources and build your way up.</p>
 </div>
 </div>
 
@@ -64,16 +63,17 @@ h2,h3{margin:4px 0 10px}
 <hr>
 <b>Equipment</b>
 <div id="gear"></div>
-<p class="muted">Your collected items and equipment.</p>
+<p class="muted">Select an item in your hotbar to use it.</p>
 </div>
 
 <div id="craft" class="panel">
-<h3>⚒ Crafting Bench</h3>
+<h3>⚒ Crafting</h3>
+<div id="craftStatus" class="muted"></div>
 <div id="recipes"></div>
 </div>
 
 <div id="help" class="panel muted">
-A/D or arrows: move · Space: jump · Left click: mine · Right click: place · E: inventory · C: craft · G: grapple · Shift: glide · 1–8: hotbar
+A/D or arrows: move · Space: jump · Left click: chop/mine/use · Right click: place · E: inventory · C: craft · G: grapple · Shift: glide · 1–8: hotbar
 </div>
 
 <div id="hotbar"></div>
@@ -88,7 +88,7 @@ const ctx=canvas.getContext("2d");
 const TILE=32,W=180,H=90;
 const PLAYER_W=24,PLAYER_H=30;
 
-let world=[],players={},drops=[],structures={};
+let world=[],players={},drops=[],structures={},trees=[];
 let me=null,myId=null;
 let camera={x:0,y:0};
 let keys={};
@@ -99,16 +99,11 @@ let grapple=null,gliding=false;
 let hp=100,xp=0,level=1;
 let last=0,lastNetwork=0;
 
-let inventory={
-wood:12,stone:8,dirt:20,grass:0,
-copper_ore:2,copper_ingot:0,crystal:0,
-fiber:8,leather:0,gel:0,plank:0,
-rope:0,iron_ore:0,iron_ingot:0,star_shard:0
-};
+let inventory={};
 
 let gear={
 head:null,chest:null,legs:null,feet:null,
-tool:"stone_pick",back:null
+tool:null,back:null
 };
 
 const items={
@@ -132,6 +127,7 @@ copper_chest:["🦺","Copper chestplate"],
 swift_boots:["🥾","Swift boots"],
 lantern:["🏮","Glow lantern"],
 campfire:["🔥","Campfire"],
+build_table:["🛠️","Build Table"],
 workbench:["🛠️","Workbench"],
 wall:["🧱","Wall"],platform:["🪵","Platform"],
 healing_potion:["🧪","Healing tonic"],
@@ -141,25 +137,25 @@ void_blink:["🌀","Void blink"]
 };
 
 const recipes=[
-["plank","Planks",{wood:2},2],
-["rope","Rope",{fiber:3},2],
-["wood_pick","Wood pickaxe",{wood:5,plank:3},1],
-["stone_pick","Stone pickaxe",{wood:3,stone:8},1],
-["copper_ingot","Copper ingot",{copper_ore:2},1],
-["iron_ingot","Iron ingot",{iron_ore:2},1],
-["copper_sword","Copper sword",{copper_ingot:4,wood:2},1],
-["grappling_hook","Grappling hook",{iron_ingot:2,rope:4},1],
-["glider","Cloud glider",{fiber:8,rope:3,wood:4,crystal:1},1],
-["wood_helmet","Wood helmet",{wood:8,fiber:3},1],
-["copper_chest","Copper chestplate",{copper_ingot:8,leather:3},1],
-["swift_boots","Swift boots",{leather:5,fiber:4},1],
-["lantern","Glow lantern",{copper_ingot:2,crystal:1},1],
-["campfire","Campfire",{wood:6,stone:4},1],
-["workbench","Workbench",{wood:10,stone:4},1],
-["healing_potion","Healing tonic",{gel:2,crystal:1},1],
-["storm_bow","Storm bow",{wood:6,rope:4,star_shard:1},1],
-["wind_totem","Wind totem",{crystal:2,iron_ingot:2,fiber:5},1],
-["void_blink","Void blink charm",{star_shard:3,crystal:4,copper_ingot:2},1]
+["plank","Planks",{wood:2},2,"basic"],
+["rope","Rope",{fiber:3},2,"basic"],
+["wood_pick","Wood pickaxe",{wood:5,plank:3},1,"basic"],
+["stone_pick","Stone pickaxe",{wood:3,stone:8},1,"basic"],
+["build_table","Build Table",{wood:10},1,"basic"],
+["copper_ingot","Copper ingot",{copper_ore:2},1,"table"],
+["iron_ingot","Iron ingot",{iron_ore:2},1,"table"],
+["copper_sword","Copper sword",{copper_ingot:4,wood:2},1,"table"],
+["grappling_hook","Grappling hook",{iron_ingot:2,rope:4},1,"table"],
+["glider","Cloud glider",{fiber:8,rope:3,wood:4,crystal:1},1,"table"],
+["wood_helmet","Wood helmet",{wood:8,fiber:3},1,"table"],
+["copper_chest","Copper chestplate",{copper_ingot:8,leather:3},1,"table"],
+["swift_boots","Swift boots",{leather:5,fiber:4},1,"table"],
+["lantern","Glow lantern",{copper_ingot:2,crystal:1},1,"table"],
+["campfire","Campfire",{wood:6,stone:4},1,"table"],
+["healing_potion","Healing tonic",{gel:2,crystal:1},1,"table"],
+["storm_bow","Storm bow",{wood:6,rope:4,star_shard:1},1,"table"],
+["wind_totem","Wind totem",{crystal:2,iron_ingot:2,fiber:5},1,"table"],
+["void_blink","Void blink charm",{star_shard:3,crystal:4,copper_ingot:2},1,"table"]
 ];
 
 const tileColors={
@@ -168,10 +164,8 @@ const tileColors={
 7:"#6b8fb5",8:"#a98bd4"
 };
 
-const hotbar=[
-"stone_pick","dirt","stone","wood",
-"grappling_hook","glider","campfire","healing_potion"
-];
+// Eight empty slots. Crafted equipment and placeable items are added automatically.
+const hotbar=Array(8).fill(null);
 
 function resize(){
 const dpr=window.devicePixelRatio||1;
@@ -205,6 +199,20 @@ function spend(cost){
 for(const [k,n] of Object.entries(cost))inventory[k]-=n;
 }
 
+function hasBuildTableNearby(){
+if(!me)return false;
+return Object.values(structures).some(s=>
+s.kind==="build_table" &&
+Math.hypot((s.x*TILE+16)-(me.x+12),(s.y*TILE+16)-(me.y+15))<TILE*6
+);
+}
+
+function putInHotbar(id){
+if(hotbar.includes(id))return;
+const empty=hotbar.indexOf(null);
+if(empty!==-1)hotbar[empty]=id;
+}
+
 function renderUI(){
 const itemKeys=Object.keys(inventory).filter(k=>inventory[k]>0);
 
@@ -214,13 +222,20 @@ itemKeys.map(k=>`<div class="line"><span>${items[k]?.[0]||"📦"} ${items[k]?.[1
 document.querySelector("#gear").innerHTML=
 Object.entries(gear).map(([s,v])=>`<div class="line"><span>${s}</span><b>${v?items[v]?.[1]||v:"Empty"}</b></div>`).join("");
 
+const tableNearby=hasBuildTableNearby();
+document.querySelector("#craftStatus").textContent=
+tableNearby?"Build Table nearby: advanced recipes unlocked.":"Basic crafting only. Place a Build Table and stand nearby to unlock advanced recipes.";
+
 document.querySelector("#recipes").innerHTML=
-recipes.map(([id,name,cost,n])=>
-`<div class="line"><span>${items[id]?.[0]||"⚒"} ${name}<br><small class="muted">${Object.entries(cost).map(([k,v])=>`${items[k]?.[1]||k} ×${v}`).join(", ")}</small></span><button ${can(cost)?"":"disabled"} onclick="craft('${id}')">Make</button></div>`
-).join("");
+recipes.map(([id,name,cost,n,level])=>{
+const needsTable=level==="table"&&!tableNearby;
+const ready=can(cost)&&!needsTable;
+const requirement=needsTable?"Requires nearby Build Table":Object.entries(cost).map(([k,v])=>`${items[k]?.[1]||k} ×${v}`).join(", ");
+return `<div class="line"><span>${items[id]?.[0]||"⚒"} ${name}<br><small class="muted">${requirement}</small></span><button ${ready?"":"disabled"} onclick="craft('${id}')">Make</button></div>`;
+}).join("");
 
 document.querySelector("#hotbar").innerHTML=
-hotbar.map((k,i)=>`<div class="slot ${i===selected?"sel":""}" onclick="selectSlot(${i})">${items[k]?.[0]||"＋"}<small>${i+1}</small></div>`).join("");
+hotbar.map((k,i)=>`<div class="slot ${i===selected?"sel":""}" onclick="selectSlot(${i})">${k?items[k]?.[0]||"📦":" "}<small>${i+1}</small></div>`).join("");
 
 document.querySelector("#hp").textContent=hp;
 document.querySelector("#level").textContent=level;
@@ -234,8 +249,14 @@ renderUI();
 window.craft=id=>{
 const r=recipes.find(r=>r[0]===id);
 if(!r||!can(r[2]))return;
+if(r[4]==="table"&&!hasBuildTableNearby()){
+notify("You need to be near a placed Build Table");
+return;
+}
 spend(r[2]);
 add(id,r[3]);
+putInHotbar(id);
+renderUI();
 notify("Crafted "+(items[id]?.[1]||id));
 };
 
@@ -269,6 +290,7 @@ world=d.world||[];
 players=d.players||{};
 drops=d.drops||[];
 structures=d.structures||{};
+trees=d.trees||[];
 me=players[myId];
 
 if(!me){
@@ -280,7 +302,6 @@ me.vx=me.vx||0;
 me.vy=me.vy||0;
 me.onGround=false;
 
-// Find a safe surface near the player's spawn.
 const spawnX=Math.max(1,Math.min(world[0]?.length-2||1,Math.floor((me.x||TILE*5)/TILE)));
 let groundY=-1;
 
@@ -301,7 +322,7 @@ socket.emit("move",{x:me.x,y:me.y,vx:0,vy:0,facing});
 }
 
 renderUI();
-notify("Welcome to Forgebuild!");
+notify("Welcome to Forgebuild. Your adventure starts with nothing.");
 });
 
 socket.on("playerJoin",p=>players[p.id]=p);
@@ -318,9 +339,14 @@ world[d.y][d.x]=d.tile;
 if(d.drop)drops.push(d.drop);
 });
 
+socket.on("treeRemove",id=>trees=trees.filter(t=>t.id!==id));
+socket.on("newDrop",drop=>drops.push(drop));
 socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));
-socket.on("picked",k=>add(k));
-socket.on("structureUpdate",d=>structures[d.key]=d.value);
+socket.on("picked",d=>add(d.item,d.amount||1));
+socket.on("structureUpdate",d=>{
+structures[d.key]=d.value;
+renderUI();
+});
 
 addEventListener("keydown",e=>{
 const k=e.key.toLowerCase();
@@ -361,6 +387,17 @@ if(ty>=H)return true;
 return !!world[ty]?.[tx];
 }
 
+function treeAt(wx,wy){
+for(const tree of trees){
+const left=tree.x*TILE-12;
+const right=tree.x*TILE+TILE+12;
+const top=(tree.y-tree.height)*TILE-12;
+const bottom=tree.y*TILE+8;
+if(wx>=left&&wx<=right&&wy>=top&&wy<=bottom)return tree;
+}
+return null;
+}
+
 function mineOrUse(){
 if(!me)return;
 
@@ -368,7 +405,13 @@ const wx=mouse.x+camera.x;
 const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
 
-if(Math.hypot(wx-(me.x+12),wy-(me.y+15))>150)return;
+if(Math.hypot(wx-(me.x+12),wy-(me.y+15))>170)return;
+
+const tree=treeAt(wx,wy);
+if(tree){
+socket.emit("breakTree",tree.id);
+return;
+}
 
 const tile=world[t.y]?.[t.x];
 
@@ -386,7 +429,7 @@ notify("Restored health");
 renderUI();
 }
 
-if(["campfire","workbench","lantern","wind_totem"].includes(item)&&count(item)){
+if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&count(item)){
 inventory[item]--;
 socket.emit("structure",{kind:item,x:t.x,y:t.y});
 renderUI();
@@ -413,6 +456,13 @@ const item=hotbar[selected];
 
 if(Math.hypot(wx-me.x,wy-me.y)>150)return;
 
+if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&count(item)){
+inventory[item]--;
+socket.emit("structure",{kind:item,x:t.x,y:t.y});
+renderUI();
+return;
+}
+
 const map={dirt:2,stone:3,grass:1,wall:6,platform:7};
 const tile=map[item];
 
@@ -432,10 +482,11 @@ x:mouse.x+camera.x,
 y:mouse.y+camera.y
 };
 notify("Grapple engaged");
+}else{
+notify("Craft a grappling hook first");
 }
 }
 
-// Collision detection checks the player's full body.
 function movePlayer(dx,dy){
 const stepSize=8;
 const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/stepSize));
@@ -493,6 +544,27 @@ me.x=Math.max(0,Math.min(W*TILE-PLAYER_W,me.x));
 me.y=Math.max(0,Math.min(H*TILE-PLAYER_H,me.y));
 }
 
+function drawTree(tree){
+const x=tree.x*TILE-camera.x;
+const ground=tree.y*TILE-camera.y;
+const top=ground-tree.height*TILE;
+
+ctx.fillStyle="#76502f";
+ctx.fillRect(x+12,ground-10,9,tree.height*TILE+10);
+
+ctx.fillStyle="#286b3c";
+ctx.beginPath();
+ctx.arc(x+16,top+20,25,0,Math.PI*2);
+ctx.arc(x+2,top+35,19,0,Math.PI*2);
+ctx.arc(x+31,top+37,20,0,Math.PI*2);
+ctx.fill();
+
+ctx.fillStyle="#3f914d";
+ctx.beginPath();
+ctx.arc(x+15,top+12,14,0,Math.PI*2);
+ctx.fill();
+}
+
 function draw(){
 const w=innerWidth,h=innerHeight;
 
@@ -537,13 +609,18 @@ ctx.fillRect(px+10,py+10,10,10);
 }
 }
 
+for(const tree of trees){
+if(tree.x<sx-2||tree.x>ex+2||tree.y<sy-8||tree.y>ey+2)continue;
+drawTree(tree);
+}
+
 for(const [key,s] of Object.entries(structures)){
 const [x,y]=key.split(",").map(Number);
 if(x<sx-2||x>ex||y<sy-2||y>ey)continue;
 
 ctx.font="24px sans-serif";
 ctx.fillText(
-({campfire:"🔥",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",
+({campfire:"🔥",build_table:"🛠️",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",
 x*TILE-camera.x,
 y*TILE-camera.y+25
 );
@@ -552,6 +629,10 @@ y*TILE-camera.y+25
 for(const d of drops){
 ctx.font="17px sans-serif";
 ctx.fillText(items[d.item]?.[0]||"✦",d.x-camera.x,d.y-camera.y);
+if(d.amount>1){
+ctx.font="10px system-ui";
+ctx.fillText(String(d.amount),d.x-camera.x+10,d.y-camera.y+10);
+}
 }
 
 if(grapple){
@@ -654,7 +735,7 @@ me.onGround=false;
 movePlayer(me.vx*dt,me.vy*dt);
 
 for(const d of drops){
-if(Math.hypot(d.x-me.x,d.y-me.y)<35){
+if(Math.hypot(d.x-(me.x+12),d.y-(me.y+15))<35){
 socket.emit("dropPickup",d.id);
 }
 }
