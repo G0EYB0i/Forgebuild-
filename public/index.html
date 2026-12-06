@@ -733,7 +733,7 @@ if(!me)return;
 if(e.button===0)mineOrUse();
 if(e.button===2)placeTile();
 });
-canvas.addEventListener("contextmenu",e=>e.preventDefault());
+ canvas.addEventListener("contextmenu",e=>{   e.preventDefault();    if(!me)return;    const wx=mouse.x+camera.x;   const wy=mouse.y+camera.y;   const tile=tileAt(wx,wy);   const key=`${tile.x},${tile.y}`;    const structure=structures[key];    if(structure?.kind==="build_table"){     const distance=Math.hypot(       tile.x*TILE+16-(me.x+12),       tile.y*TILE+16-(me.y+15)     );      if(distance>TILE*6){       notify("Move closer to the Build Table!");       return;     }      craftOpen=true;     document.querySelector("#craft").style.display="block";      renderUI();     notify("Build Table opened!");   } });
 
 function tileAt(px,py){
 return {x:Math.floor(px/TILE),y:Math.floor(py/TILE)};
