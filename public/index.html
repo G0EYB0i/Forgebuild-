@@ -545,26 +545,29 @@ me.y=Math.max(0,Math.min(H*TILE-PLAYER_H,me.y));
 }
 
 function drawTree(tree){
-const x=tree.x*TILE-camera.x;
-const ground=tree.y*TILE-camera.y;
-const top=ground-tree.height*TILE;
+  const x = tree.x * TILE - camera.x;
+  const ground = tree.y * TILE - camera.y;
+  const trunkHeight = tree.height * TILE;
 
-ctx.fillStyle="#76502f";
-ctx.fillRect(x+12,ground-10,9,tree.height*TILE+10);
+  // Straight trunk ending exactly at ground level
+  ctx.fillStyle = "#79502f";
+  ctx.fillRect(x + 11, ground - trunkHeight, 10, trunkHeight);
 
-ctx.fillStyle="#286b3c";
-ctx.beginPath();
-ctx.arc(x+16,top+20,25,0,Math.PI*2);
-ctx.arc(x+2,top+35,19,0,Math.PI*2);
-ctx.arc(x+31,top+37,20,0,Math.PI*2);
-ctx.fill();
+  // Blocky Minecraft-style leaves
+  const leafTop = ground - trunkHeight - 32;
 
-ctx.fillStyle="#3f914d";
-ctx.beginPath();
-ctx.arc(x+15,top+12,14,0,Math.PI*2);
-ctx.fill();
+  ctx.fillStyle = "#246b32";
+  ctx.fillRect(x - 32, leafTop + 16, 96, 48);
+  ctx.fillRect(x - 16, leafTop, 64, 80);
+
+  // Lighter green leaf blocks
+  ctx.fillStyle = "#398c42";
+  ctx.fillRect(x - 16, leafTop, 32, 16);
+  ctx.fillRect(x + 16, leafTop + 16, 32, 16);
+  ctx.fillRect(x - 32, leafTop + 32, 16, 16);
+  ctx.fillRect(x + 48, leafTop + 32, 16, 16);
 }
-
+  
 function draw(){
 const w=innerWidth,h=innerHeight;
 
