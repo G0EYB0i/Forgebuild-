@@ -523,23 +523,164 @@ notify("Crafted "+itemName(id));
 
 window.craftItem=craftItem;
 
+
 function setupSlotEvents(container){
-container.addEventListener("click",e=>{
-const slot=e.target.closest("[data-area]");
-if(!slot)return;
-const area=slot.dataset.area,index=slot.dataset.index;
-if(area==="gear"&&heldStack&&!validGear(heldStack.item,index))return;
-if(heldStack){
-const target=getSlot(area,index);
-if(area==="gear"){
-if(target){
-const old=heldStack;
-heldStack=makeStack(target,1);
-setSlot(area,index,makeStack(old.item,1));
-}else{
-setSlot(area,index,makeStack(heldStack.item,1));
-heldStack=null;
+
+  function handleRightClick(e){
+    const slot=e.target.closest("[data-area]");
+    if(!slot)return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const area=slot.dataset.area;
+    const index=Number(slot.dataset.index);
+
+    if(area==="gear")return;
+
+    const slots=getSlots(area);
+    if(!slots)return;
+
+    const stack=slots[index];
+
+    // If holding an item, place exactly one
+    if(heldStack){
+      if(!stack){
+        slots[index]=makeStack(heldStack.item,1);
+        heldStack.count--;
+      }else if(
+        stack.item===heldStack.item &&
+        stack.count<MAX_STACK
+      ){
+        stack.count++;
+        heldStack.count--;
+      }else{
+        return;
+      }
+
+      if(heldStack.count<=0)heldStack=null;
+
+    // Otherwise pick up half the stack
+    }else if(stack){
+      const amount=Math.ceil(stack.count/2);
+
+      heldStack=makeStack(stack.item,amount);
+      stack.count-=amount;
+
+      if(stack.count<=0)slots[index]=null;
+    }
+
+    renderUI();
+  }
+
+  container.addEventListener("click",e=>{
+    const slot=e.target.closest("[data-area]");
+    if(!slot)return;
+
+    // Ignore right-click and middle-click
+    if(e.button!==0)return;
+
+    const area=slot.dataset.area;
+    const index=slot.dataset.index;
+
+    if(area==="gear"&&heldStack&&!validGear(heldStack.item,index))return;
+
+    if(heldStack){
+      const target=getSlot(area,index);
+
+      if(area==="gear"){
+        if(target){
+          const old=heldStack;
+          heldStack=makeStack(target,1);
+          setSlot(area,index,makeStack(old.item,1));
+        }else{
+          setSlot(area,index,makeStack(heldStack.item,1));
+          heldStack=null;
+        }
+      }else{
+        const slots=getSlots(area);
+        const targetStack=slots[Number(index)];
+
+        if(!targetStack){
+          slots[Number(index)]=heldStack;
+          heldStack=null;
+        }else if(targetStack.item===heldStack.item){
+          const moved=Math.min(heldStack.count,MAX_STACK-targetStack.count);
+          targetStack.count+=moved;
+          heldStack.count-=moved;
+          if(heldStack.count<=0)heldStack=null;
+        }else{
+          slots[Number(index)]=heldStack;
+          heldStack=targetStack;
+        }
+      }
+    }else{
+      const stack=getSlot(area,index);
+      if(stack){
+        heldStack=makeStack(stack.item,stack.count);
+        setSlot(area,index,null);
+      }
+    }
+
+    renderUI();
+  });
+
+  // Chromebook touchpad right-click
+  container.addEventListener("contextmenu",handleRightClick);
+
+  // Also support pointer-based right-click
+  container.addEventListener("pointerdown",e=>{
+    if(e.button===2){
+      handleRightClick(e);
+    }
+  });
+
+  container.addEventListener("dragstart",e=>{
+    const slot=e.target.closest("[data-area]");
+    if(!slot)return;
+
+    const stack=getSlot(slot.dataset.area,slot.dataset.index);
+    if(!stack){e.preventDefault();return;}
+
+    e.dataTransfer.setData("text/plain",JSON.stringify({
+      area:slot.dataset.area,
+      index:slot.dataset.index
+    }));
+
+    e.dataTransfer.effectAllowed="move";
+    slot.classList.add("dragging");
+  });
+
+  container.addEventListener("dragover",e=>{
+    if(e.target.closest("[data-area]"))e.preventDefault();
+  });
+
+  container.addEventListener("drop",e=>{
+    const target=e.target.closest("[data-area]");
+    if(!target)return;
+
+    e.preventDefault();
+
+    try{
+      const source=JSON.parse(e.dataTransfer.getData("text/plain"));
+      moveStack(
+        source.area,
+        source.index,
+        target.dataset.area,
+        target.dataset.index,
+        false
+      );
+      renderUI();
+    }catch(err){}
+  });
+
+  container.addEventListener("dragend",()=>{
+    container.querySelectorAll(".dragging").forEach(el=>{
+      el.classList.remove("dragging");
+    });
+  });
 }
+
 }else{
 const slots=getSlots(area);
 const targetStack=slots[Number(index)];
