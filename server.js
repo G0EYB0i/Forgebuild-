@@ -12,54 +12,86 @@ app.use(express.static("public"));
 const W = 180;
 const H = 90;
 const TILE = 32;
+const TREE_REGROW_TIME = 60000;
 
-const world = Array.from({ length: H }, (_, y) =>
-  Array.from({ length: W }, (_, x) => {
-    const surface = 27 + Math.floor(
-      Math.sin(x * 0.11) * 3 + Math.sin(x * 0.037) * 5
-    );
+// Generate a completely new world whenever the server starts.
+function generateWorld() {
+  return Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (_, x) => {
+      const surface = 27 + Math.floor(
+        Math.sin(x * 0.11) * 3 + Math.sin(x * 0.037) * 5
+      );
 
-    if (y < surface) return 0;
-    if (y === surface) return 1;
-    if (y < surface + 5) return Math.random() < 0.12 ? 3 : 2;
-    if (y > H - 5) return 5;
+      if (y < surface) return 0;
+      if (y === surface) return 1;
+      if (y < surface + 5) return Math.random() < 0.12 ? 3 : 2;
+      if (y > H - 5) return 5;
 
-    const r = Math.random();
-    return r < 0.035 ? 4 : r < 0.10 ? 3 : 2;
-  })
-);
+      const r = Math.random();
+      return r < 0.035 ? 4 : r < 0.10 ? 3 : 2;
+    })
+  );
+}
+
+const world = generateWorld();
 
 const trees = [];
 let nextTreeId = 1;
 
-for (let x = 5; x < W - 5; x++) {
-  if (Math.random() > 0.075) continue;
-
-  let surfaceY = -1;
-
-  for (let y = 1; y < H; y++) {
-    if (world[y][x] === 1) {
-      surfaceY = y;
-      break;
-    }
-  }
-
-  if (surfaceY < 1) continue;
-  if (trees.some(tree => Math.abs(tree.x - x) < 4)) continue;
-
-  trees.push({
+function createTree(x, surfaceY, height) {
+  return {
     id: nextTreeId++,
     x,
     y: surfaceY,
-    height: 3 + Math.floor(Math.random() * 3)
-  });
+    height
+  };
 }
+
+function generateTrees() {
+  for (let x = 5; x < W - 5; x++) {
+    if (Math.random() > 0.075) continue;
+
+    let surfaceY = -1;
+
+    for (let y = 1; y < H; y++) {
+      if (world[y][x] === 1) {
+        surfaceY = y;
+        break;
+      }
+    }
+
+    if (surfaceY < 1) continue;
+    if (trees.some(tree => Math.abs(tree.x - x) < 4)) continue;
+
+    trees.push(
+      createTree(x, surfaceY, 3 + Math.floor(Math.random() * 3))
+    );
+  }
+}
+
+generateTrees();
 
 const players = {};
 const drops = [];
 const structures = {};
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+// Grow a tree back after it has been chopped.
+function scheduleTreeRegrowth(x, y, height) {
+  setTimeout(() => {
+    // Only regrow if the original ground is still grass.
+    if (world[y]?.[x] !== 1) return;
+
+    // Avoid growing a tree directly beside another tree.
+    if (trees.some(tree => Math.abs(tree.x - x) < 4)) return;
+
+    const tree = createTree(x, y, height);
+    trees.push(tree);
+
+    io.emit("treeGrow", tree);
+  }, TREE_REGROW_TIME);
+}
 
 io.on("connection", socket => {
 
@@ -170,6 +202,9 @@ io.on("connection", socket => {
 
     io.emit("treeRemove", tree.id);
     io.emit("newDrop", woodDrop);
+
+    // Regrow this tree after 60 seconds.
+    scheduleTreeRegrowth(tree.x, tree.y, tree.height);
   });
 
   socket.on("place", p => {
@@ -250,6 +285,8 @@ io.on("connection", socket => {
 
 });
 
-server.listen(process.env.PORT || 3000, () => {
-  console.log("Forgebuild running on port " + (process.env.PORT || 3000));
+const PORT = process.env.PORT || 3000;
+
+server.listen(PORT, () => {
+  console.log(`Forgebuild running on port ${PORT}`);
 });
