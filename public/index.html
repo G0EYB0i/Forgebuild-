@@ -17,6 +17,8 @@ body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidd
 .table-workspace{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:20px;align-items:start}
 .table-inventory{display:grid;grid-template-columns:repeat(9,minmax(24px,1fr));gap:4px}
 .table-inventory .inv-slot{font-size:clamp(15px,2.5vw,23px)}
+.table-hotbar{display:grid;grid-template-columns:repeat(8,minmax(24px,1fr));gap:4px}
+.table-hotbar .inv-slot{font-size:clamp(15px,2.5vw,23px)}
 .table-crafting-area{background:#0c1626aa;border:1px solid #435773;border-radius:8px;padding:10px}
 .mining-bar{position:absolute;left:2px;right:2px;bottom:2px;height:5px;background:#111;border-radius:4px;overflow:hidden}
 .mining-fill{height:100%;width:0;background:#f5d36b}
@@ -41,8 +43,8 @@ h2,h3{margin:4px 0 10px}
 .slot small{position:absolute;bottom:0;right:3px;font-size:10px;color:#dbeafe}
 .slot.sel{border-color:#ffe082;box-shadow:0 0 0 2px #f59e0b66}
 .slot .count{position:absolute;bottom:1px;left:3px;font-size:11px;text-shadow:1px 1px #000}
-.build-table-icon{display:inline-block;width:23px;height:23px;border:2px solid #2b1b12;border-radius:2px;background:conic-gradient(#8b5a32 25%,#4b2e1b 0 50%,#8b5a32 0 75%,#4b2e1b 0);background-size:12px 12px;box-shadow:inset 1px 1px #c18a50;vertical-align:middle}
 .slot.empty{background:#17243a99}
+.build-table-icon{display:inline-block;width:23px;height:23px;border:2px solid #2b1b12;border-radius:2px;background:conic-gradient(#8b5a32 25%,#4b2e1b 0 50%,#8b5a32 0 75%,#4b2e1b 0);background-size:12px 12px;box-shadow:inset 1px 1px #c18a50;vertical-align:middle}
 .inv-layout{display:grid;grid-template-columns:1fr 180px;gap:18px}
 .inv-grid{display:grid;grid-template-columns:repeat(9,minmax(28px,1fr));gap:4px}
 .inv-slot{aspect-ratio:1;background:#1b2b43;border:2px solid #52647e;border-radius:5px;display:grid;place-items:center;position:relative;font-size:clamp(16px,3vw,25px);cursor:pointer;user-select:none;min-width:0}
@@ -63,7 +65,7 @@ h2,h3{margin:4px 0 10px}
 @media(max-width:650px){
 .table-workspace{grid-template-columns:1fr}
 #tableCraft{width:96vw}
-.table-inventory .inv-slot{font-size:16px}
+.table-inventory .inv-slot,.table-hotbar .inv-slot{font-size:16px}
 }
 @media(max-width:550px){
 .inv-layout{grid-template-columns:1fr}
@@ -136,11 +138,13 @@ h2,h3{margin:4px 0 10px}
 
 <div id="tableCraft" class="panel">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Build Table</h3><button id="closeTableCraft">Close</button></div>
-<p class="muted">Your inventory is on the left. Move materials into the 3×3 crafting grid on the right.</p>
+<p class="muted">Your inventory and hotbar are on the left. Move materials into the 3×3 crafting grid on the right.</p>
 <div class="table-workspace">
   <div>
     <div class="section-title">Your inventory</div>
     <div id="tableInventoryGrid" class="table-inventory"></div>
+    <div class="section-title">Hotbar</div>
+    <div id="tableHotbarGrid" class="table-hotbar"></div>
   </div>
   <div class="table-crafting-area">
     <div class="section-title">Crafting grid</div>
@@ -388,6 +392,8 @@ return `<div class="line"><span>${itemIcon(id)} ${name}<br><small class="muted">
 }).join("");
 
 document.querySelector("#tableInventoryGrid").innerHTML=inventorySlots.map((stack,i)=>slotHTML("inventory",i,stack)).join("");
+document.querySelector("#tableHotbarGrid").innerHTML=hotbar.map((stack,i)=>slotHTML("hotbar",i,stack,String(i+1))).join("");
+
 document.querySelector("#tableCraftGrid").innerHTML=tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
 const tableRecipe=getTableCraftRecipe();
 const tableOutput=document.querySelector("#tableCraftOutput");
@@ -738,6 +744,7 @@ setupSlotEvents(document.querySelector("#gear"));
 setupSlotEvents(document.querySelector("#craftGrid"));
 setupSlotEvents(document.querySelector("#tableCraftGrid"));
 setupSlotEvents(document.querySelector("#tableInventoryGrid"));
+setupSlotEvents(document.querySelector("#tableHotbarGrid"));
 
 document.querySelector("#tableCraftOutput").onclick=collectTableCraft;
 document.querySelector("#closeTableCraft").onclick=()=>document.querySelector("#tableCraft").style.display="none";
