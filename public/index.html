@@ -13,7 +13,13 @@ body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidd
 #stats{top:12px;right:12px;min-width:190px}
 #inventory{left:50%;top:50%;transform:translate(-50%,-50%);width:min(690px,96vw);max-height:90vh;overflow:auto;display:none;z-index:3}
 #craft{left:12px;top:115px;width:290px;display:none;max-height:70vh;overflow:auto;z-index:3}
-#tableCraft{left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,94vw);display:none;z-index:4}
+#tableCraft{left:50%;top:50%;transform:translate(-50%,-50%);width:min(820px,96vw);max-height:90vh;overflow:auto;display:none;z-index:4}
+.table-workspace{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:20px;align-items:start}
+.table-inventory{display:grid;grid-template-columns:repeat(9,minmax(24px,1fr));gap:4px}
+.table-inventory .inv-slot{font-size:clamp(15px,2.5vw,23px)}
+.table-crafting-area{background:#0c1626aa;border:1px solid #435773;border-radius:8px;padding:10px}
+#mineProgress{position:fixed;left:50%;top:58%;transform:translateX(-50%);width:150px;height:8px;background:#142238;border:1px solid #d8e5f5;border-radius:8px;overflow:hidden;display:none;z-index:5;pointer-events:none}
+#mineProgressFill{height:100%;width:0;background:#f4ce5e}
 .table-grid{display:grid;grid-template-columns:repeat(3,58px);gap:5px;justify-content:center;margin:12px auto}
 .table-grid .inv-slot{width:58px;height:58px;font-size:25px}
 .table-output{width:64px;height:64px;background:#293b50;border:2px solid #d3b66a;border-radius:6px;display:grid;place-items:center;font-size:28px;position:relative;cursor:pointer;margin:auto}
@@ -51,6 +57,11 @@ h2,h3{margin:4px 0 10px}
 .craft-row{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0}
 .section-title{font-weight:bold;margin:12px 0 6px}
 #heldItem{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#17243a;border:1px solid #ffe082;border-radius:7px;padding:6px 12px;z-index:6;display:none;pointer-events:none}
+@media(max-width:650px){
+.table-workspace{grid-template-columns:1fr}
+#tableCraft{width:96vw}
+.table-inventory .inv-slot{font-size:16px}
+}
 @media(max-width:550px){
 .inv-layout{grid-template-columns:1fr}
 .inv-side{display:grid;grid-template-columns:1fr 1fr}
@@ -122,11 +133,20 @@ h2,h3{margin:4px 0 10px}
 
 <div id="tableCraft" class="panel">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>🛠 Build Table</h3><button id="closeTableCraft">Close</button></div>
-<p class="muted">Move materials from your inventory into the 9 crafting slots. Matching recipes appear in the output.</p>
-<div id="tableCraftGrid" class="table-grid"></div>
-<div style="text-align:center;margin:8px">↓ Output ↓</div>
-<div id="tableCraftOutput" class="table-output" title="Collect crafted item">?</div>
-<div id="tableCraftStatus" class="muted" style="text-align:center;margin-top:8px">Place materials in the grid to craft.</div>
+<p class="muted">Your inventory is on the left. Move materials into the 3×3 crafting grid on the right.</p>
+<div class="table-workspace">
+  <div>
+    <div class="section-title">Your inventory</div>
+    <div id="tableInventoryGrid" class="table-inventory"></div>
+  </div>
+  <div class="table-crafting-area">
+    <div class="section-title">Crafting grid</div>
+    <div id="tableCraftGrid" class="table-grid"></div>
+    <div style="text-align:center;margin:8px">↓ Output ↓</div>
+    <div id="tableCraftOutput" class="table-output" title="Collect crafted item">?</div>
+    <div id="tableCraftStatus" class="muted" style="text-align:center;margin-top:8px">Place materials in the grid to craft.</div>
+  </div>
+</div>
 </div>
 
 <div id="help" class="panel muted">
@@ -135,6 +155,7 @@ A/D or arrows: move · Space: jump · Left click: chop/mine/use · Right click: 
 
 <div id="hotbar"></div>
 <div id="heldItem"></div>
+<div id="mineProgress"><div id="mineProgressFill"></div></div>
 <div id="notice">Explore. Build. Discover.</div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -158,6 +179,7 @@ let grapple=null,gliding=false;
 let hp=100,xp=0,level=1;
 let last=0,lastNetwork=0;
 let heldStack=null;
+let mining=null;
 
 let inventorySlots=Array.from({length:27},()=>null);
 let hotbar=Array(8).fill(null);
@@ -330,7 +352,7 @@ document.querySelector("#mainGrid").innerHTML=
 inventorySlots.map((s,i)=>slotHTML("inventory",i,s)).join("");
 
 document.querySelector("#invHotbar").innerHTML=
-hotbar.map((s,i)=>slotHTML("hotbar",i,s,String(i+1))).join("");
+hotbar.map((s,i)=>slotHTML("hotbar",i,s)).join("");
 
 document.querySelector("#hotbar").innerHTML=
 hotbar.map((s,i)=>`<div class="slot ${i===selected?"sel":""}" data-hot="${i}">${stackHTML(s)}<small>${i+1}</small></div>`).join("");
@@ -362,12 +384,17 @@ const requirement=needsTable?"Requires nearby Build Table":Object.entries(cost).
 return `<div class="line"><span>${itemIcon(id)} ${name}<br><small class="muted">${requirement}</small></span><button ${ready?"":"disabled"} onclick="craftItem('${id}')">Make</button></div>`;
 }).join("");
 
-document.querySelector("#tableCraftGrid").innerHTML=tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
+document.querySelector("#tableInventoryGrid").innerHTML=
+inventorySlots.map((stack,i)=>slotHTML("inventory",i,stack)).join("");
+
+document.querySelector("#tableCraftGrid").innerHTML=
+tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
+
 const tableRecipe=getTableCraftRecipe();
 const tableOutput=document.querySelector("#tableCraftOutput");
 tableOutput.innerHTML=tableRecipe?`${itemIcon(tableRecipe[0])}<span class="count">${tableRecipe[3]}</span>`:"?";
 tableOutput.style.opacity=tableRecipe?"1":".45";
-document.querySelector("#tableCraftStatus").textContent=tableRecipe?`Ready to craft ${tableRecipe[1]} ×${tableRecipe[3]}. Click the output.`:"Put recipe materials into the 3×3 grid.";
+document.querySelector("#tableCraftStatus").textContent=tableRecipe?`Ready to craft ${tableRecipe[1]} ×${tableRecipe[3]}. Click the output.`:"Put recipe materials in the 3×3 grid.";
 
 document.querySelector("#hp").textContent=hp;
 document.querySelector("#level").textContent=level;
@@ -426,7 +453,8 @@ if(target){
 if(toArea==="gear"){
 if(validGear(target,fromIndex))setSlot(fromArea,fromIndex,makeStack(target,1));
 else setSlot(toArea,toIndex,makeStack(source,1));
-}else{
+}
+else{
 const slots=getSlots(toArea);
 if(slots)slots[Number(toIndex)]=target;
 }
@@ -501,17 +529,24 @@ const available={};
 for(const stack of tableCraftSlots){if(stack)available[stack.item]=(available[stack.item]||0)+stack.count;}
 return recipes.find(([id,name,cost,n,level])=>level==="table"&&Object.entries(cost).every(([item,amount])=>(available[item]||0)>=amount))||null;
 }
+
 function collectTableCraft(){
-const recipe=getTableCraftRecipe();if(!recipe)return;
+const recipe=getTableCraftRecipe();
+if(!recipe)return;
 const [id,name,cost,amount]=recipe;
 for(const [item,needed] of Object.entries(cost)){
 let left=needed;
 for(let i=0;i<tableCraftSlots.length&&left>0;i++){
-const stack=tableCraftSlots[i];if(stack?.item!==item)continue;
-const take=Math.min(left,stack.count);stack.count-=take;left-=take;
+const stack=tableCraftSlots[i];
+if(stack?.item!==item)continue;
+const take=Math.min(left,stack.count);
+stack.count-=take;
+left-=take;
 if(stack.count<=0)tableCraftSlots[i]=null;
 }}
-addItem(id,amount);notify("Crafted "+name);renderUI();
+addItem(id,amount);
+notify("Crafted "+name);
+renderUI();
 }
 
 function collectBuildTable(){
@@ -538,7 +573,6 @@ notify("Crafted "+itemName(id));
 
 window.craftItem=craftItem;
 
-/* UPDATED: right-click stack splitting and one-item placement */
 function setupSlotEvents(container){
   container.addEventListener("click",e=>{
     const slot=e.target.closest("[data-area]");
@@ -697,9 +731,10 @@ setupSlotEvents(document.querySelector("#invHotbar"));
 setupSlotEvents(document.querySelector("#gear"));
 setupSlotEvents(document.querySelector("#craftGrid"));
 setupSlotEvents(document.querySelector("#tableCraftGrid"));
+setupSlotEvents(document.querySelector("#tableInventoryGrid"));
+
 document.querySelector("#tableCraftOutput").onclick=collectTableCraft;
 document.querySelector("#closeTableCraft").onclick=()=>document.querySelector("#tableCraft").style.display="none";
-
 document.querySelector("#craftOutput").onclick=collectBuildTable;
 
 document.querySelector("#hotbar").addEventListener("click",e=>{
@@ -795,13 +830,6 @@ if(d.drop)drops.push(d.drop);
 socket.on("treeRemove",id=>trees=trees.filter(t=>t.id!==id));
 socket.on("treeGrow",tree=>{if(tree&&!trees.some(t=>t.id===tree.id))trees.push(tree);});
 
-/* ADDED: show trees again when the server regrows them */
-socket.on("treeGrow",tree=>{
-  if(!trees.some(t=>t.id===tree.id)){
-    trees.push(tree);
-  }
-});
-
 socket.on("newDrop",drop=>drops.push(drop));
 socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));
 socket.on("picked",d=>addItem(d.item,d.amount||1));
@@ -833,6 +861,10 @@ if(!me)return;
 if(e.button===0)mineOrUse();
 if(e.button===2)placeTile();
 });
+
+addEventListener("mouseup",e=>{if(e.button===0)stopMining();});
+addEventListener("blur",stopMining);
+canvas.addEventListener("mouseleave",stopMining);
 
 canvas.addEventListener("contextmenu",e=>{
 e.preventDefault();
@@ -882,10 +914,73 @@ if(wx>=left&&wx<=right&&wy>=top&&wy<=bottom)return tree;
 return null;
 }
 
+/* Block breaking times */
+function getBlockBreakTime(tile){
+const times={
+1:0.22,  // Grass
+2:0.38,  // Dirt
+3:1.25,  // Stone
+4:1.7    // Copper
+};
+return times[tile]??0.65;
+}
+
+function startMining(target,tile){
+mining={
+x:target.x,
+y:target.y,
+tile,
+elapsed:0,
+duration:getBlockBreakTime(tile),
+sent:false
+};
+document.querySelector("#mineProgress").style.display="block";
+updateMiningBar();
+}
+
+function stopMining(){
+mining=null;
+const bar=document.querySelector("#mineProgress");
+if(bar)bar.style.display="none";
+}
+
+function updateMiningBar(){
+const fill=document.querySelector("#mineProgressFill");
+if(fill)fill.style.width=mining?`${Math.min(100,mining.elapsed/mining.duration*100)}%`:"0%";
+}
+
+function updateMining(dt){
+if(!mining)return;
+
+const current=world[mining.y]?.[mining.x];
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
+const pointed=tileAt(wx,wy);
+
+if(current!==mining.tile||
+pointed.x!==mining.x||
+pointed.y!==mining.y||
+Math.hypot(wx-(me.x+12),wy-(me.y+15))>170){
+stopMining();
+return;
+}
+
+mining.elapsed+=dt;
+updateMiningBar();
+
+if(mining.elapsed>=mining.duration&&!mining.sent){
+mining.sent=true;
+socket.emit("break",{x:mining.x,y:mining.y});
+stopMining();
+}
+}
+
 function mineOrUse(){
 if(!me)return;
-const wx=mouse.x+camera.x,wy=mouse.y+camera.y;
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
+
 if(Math.hypot(wx-(me.x+12),wy-(me.y+15))>170)return;
 
 const tree=treeAt(wx,wy);
@@ -896,7 +991,7 @@ return;
 
 const tile=world[t.y]?.[t.x];
 if(tile){
-socket.emit("break",t);
+startMining(t,tile);
 return;
 }
 
@@ -921,7 +1016,10 @@ renderUI();
 if(item==="void_blink"&&stack?.count){
 stack.count--;
 if(stack.count<=0)hotbar[selected]=null;
-me.x=wx;me.y=wy;me.vx=0;me.vy=0;
+me.x=wx;
+me.y=wy;
+me.vx=0;
+me.vy=0;
 renderUI();
 notify("Void blink!");
 }
@@ -929,10 +1027,12 @@ notify("Void blink!");
 
 function placeTile(){
 if(!me)return;
-const wx=mouse.x+camera.x,wy=mouse.y+camera.y;
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
 const stack=hotbar[selected];
 const item=stack?.item;
+
 if(Math.hypot(wx-me.x,wy-me.y)>150)return;
 
 if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&stack?.count){
@@ -945,6 +1045,7 @@ return;
 
 const map={dirt:2,stone:3,grass:1,wall:6,platform:7};
 const tile=map[item];
+
 if(tile&&stack?.count>0){
 stack.count--;
 if(stack.count<=0)hotbar[selected]=null;
@@ -964,39 +1065,52 @@ notify("Grapple engaged");
 function movePlayer(dx,dy){
 const stepSize=8;
 const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/stepSize));
-const sx=dx/steps,sy=dy/steps;
+const sx=dx/steps;
+const sy=dy/steps;
 
 for(let i=0;i<steps;i++){
 const nextX=me.x+sx;
+
 if(sx>0){
 const right=Math.floor((nextX+PLAYER_W-1)/TILE);
 const top=Math.floor((me.y+2)/TILE);
 const bottom=Math.floor((me.y+PLAYER_H-2)/TILE);
-if(solidAt(right,top)||solidAt(right,bottom)){me.x=right*TILE-PLAYER_W;me.vx=0;}
-else me.x=nextX;
+if(solidAt(right,top)||solidAt(right,bottom)){
+me.x=right*TILE-PLAYER_W;
+me.vx=0;
+}else me.x=nextX;
 }else if(sx<0){
 const left=Math.floor(nextX/TILE);
 const top=Math.floor((me.y+2)/TILE);
 const bottom=Math.floor((me.y+PLAYER_H-2)/TILE);
-if(solidAt(left,top)||solidAt(left,bottom)){me.x=(left+1)*TILE;me.vx=0;}
-else me.x=nextX;
+if(solidAt(left,top)||solidAt(left,bottom)){
+me.x=(left+1)*TILE;
+me.vx=0;
+}else me.x=nextX;
 }
 
 const nextY=me.y+sy;
+
 if(sy>0){
 const bottom=Math.floor((nextY+PLAYER_H-1)/TILE);
 const left=Math.floor((me.x+2)/TILE);
 const right=Math.floor((me.x+PLAYER_W-2)/TILE);
-if(solidAt(left,bottom)||solidAt(right,bottom)){me.y=bottom*TILE-PLAYER_H;me.vy=0;me.onGround=true;}
-else me.y=nextY;
+if(solidAt(left,bottom)||solidAt(right,bottom)){
+me.y=bottom*TILE-PLAYER_H;
+me.vy=0;
+me.onGround=true;
+}else me.y=nextY;
 }else if(sy<0){
 const top=Math.floor(nextY/TILE);
 const left=Math.floor((me.x+2)/TILE);
 const right=Math.floor((me.x+PLAYER_W-2)/TILE);
-if(solidAt(left,top)||solidAt(right,top)){me.y=(top+1)*TILE;me.vy=0;}
-else me.y=nextY;
+if(solidAt(left,top)||solidAt(right,top)){
+me.y=(top+1)*TILE;
+me.vy=0;
+}else me.y=nextY;
 }
 }
+
 me.x=Math.max(0,Math.min(W*TILE-PLAYER_W,me.x));
 me.y=Math.max(0,Math.min(H*TILE-PLAYER_H,me.y));
 }
@@ -1021,8 +1135,13 @@ ctx.fillRect(x+48,leafTop+32,16,16);
 }
 
 function draw(){
-const w=innerWidth,h=innerHeight;
-if(!me){requestAnimationFrame(draw);return;}
+const w=innerWidth;
+const h=innerHeight;
+
+if(!me){
+requestAnimationFrame(draw);
+return;
+}
 
 camera.x=Math.max(0,Math.min(W*TILE-w,me.x-w/2));
 camera.y=Math.max(0,Math.min(H*TILE-h,me.y-h/2));
@@ -1043,11 +1162,15 @@ for(let y=sy;y<ey;y++){
 for(let x=sx;x<ex;x++){
 const t=world[y]?.[x];
 if(!t)continue;
-const px=x*TILE-camera.x,py=y*TILE-camera.y;
+
+const px=x*TILE-camera.x;
+const py=y*TILE-camera.y;
+
 ctx.fillStyle=tileColors[t]||"#777";
 ctx.fillRect(px,py,TILE,TILE);
 ctx.strokeStyle="#0002";
 ctx.strokeRect(px,py,TILE,TILE);
+
 if(t===4){
 ctx.fillStyle="#ffb36b";
 ctx.fillRect(px+10,py+10,10,10);
@@ -1087,7 +1210,8 @@ ctx.stroke();
 
 for(const p of Object.values(players)){
 if(!p)continue;
-const px=p.x-camera.x,py=p.y-camera.y;
+const px=p.x-camera.x;
+const py=p.y-camera.y;
 ctx.fillStyle=p.color||"#e9a";
 ctx.fillRect(px,py,PLAYER_W,PLAYER_H);
 ctx.fillStyle="#172033";
@@ -1126,22 +1250,34 @@ requestAnimationFrame(draw);
 }
 
 function physics(ts){
-if(!me){requestAnimationFrame(physics);return;}
+if(!me){
+requestAnimationFrame(physics);
+return;
+}
+
 const dt=Math.min(.035,(ts-last)/1000||.016);
 last=ts;
+updateMining(dt);
 
 const left=!!(keys.a||keys.arrowleft);
 const right=!!(keys.d||keys.arrowright);
 const jump=!!(keys[" "]||keys.w||keys.arrowup);
+
 me.vx=(Number(right)-Number(left))*220;
 if(left)facing=-1;
 if(right)facing=1;
 
-if(jump&&me.onGround){me.vy=-480;me.onGround=false;}
+/* Reduced jump height: approximately two blocks */
+if(jump&&me.onGround){
+me.vy=-375;
+me.onGround=false;
+}
+
 gliding=!!(keys.shift&&countItem("glider")>0);
 
 if(grapple){
-const dx=grapple.x-(me.x+12),dy=grapple.y-(me.y+12);
+const dx=grapple.x-(me.x+12);
+const dy=grapple.y-(me.y+12);
 const dist=Math.hypot(dx,dy);
 me.vx+=dx/(dist||1)*500*dt;
 me.vy+=dy/(dist||1)*500*dt;
