@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -14,6 +13,10 @@ body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidd
 #stats{top:12px;right:12px;min-width:190px}
 #inventory{left:50%;top:50%;transform:translate(-50%,-50%);width:min(690px,96vw);max-height:90vh;overflow:auto;display:none;z-index:3}
 #craft{left:12px;top:115px;width:290px;display:none;max-height:70vh;overflow:auto;z-index:3}
+#tableCraft{left:50%;top:50%;transform:translate(-50%,-50%);width:min(430px,94vw);display:none;z-index:4}
+.table-grid{display:grid;grid-template-columns:repeat(3,58px);gap:5px;justify-content:center;margin:12px auto}
+.table-grid .inv-slot{width:58px;height:58px;font-size:25px}
+.table-output{width:64px;height:64px;background:#293b50;border:2px solid #d3b66a;border-radius:6px;display:grid;place-items:center;font-size:28px;position:relative;cursor:pointer;margin:auto}
 button{background:#29415e;color:#fff;border:1px solid #6b83a2;border-radius:6px;padding:6px 9px;cursor:pointer;margin:2px}
 button:hover{background:#3b5b7d}
 button:disabled{opacity:.4;cursor:not-allowed}
@@ -104,7 +107,7 @@ h2,h3{margin:4px 0 10px}
         <span>➜</span>
         <div id="craftOutput" class="output-slot" title="Collect crafted item">?</div>
       </div>
-      <p id="miniCraftStatus" class="muted">Put 4 wood in each square to make a Build Table.</p>
+      <p id="miniCraftStatus" class="muted">Put 1 wood in each square to make a Build Table (4 wood total).</p>
     </div>
   </div>
 </div>
@@ -115,6 +118,15 @@ h2,h3{margin:4px 0 10px}
 <h3>⚒ Advanced Crafting</h3>
 <div id="craftStatus" class="muted"></div>
 <div id="recipes"></div>
+</div>
+
+<div id="tableCraft" class="panel">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>🛠 Build Table</h3><button id="closeTableCraft">Close</button></div>
+<p class="muted">Move materials from your inventory into the 9 crafting slots. Matching recipes appear in the output.</p>
+<div id="tableCraftGrid" class="table-grid"></div>
+<div style="text-align:center;margin:8px">↓ Output ↓</div>
+<div id="tableCraftOutput" class="table-output" title="Collect crafted item">?</div>
+<div id="tableCraftStatus" class="muted" style="text-align:center;margin-top:8px">Place materials in the grid to craft.</div>
 </div>
 
 <div id="help" class="panel muted">
@@ -150,6 +162,7 @@ let heldStack=null;
 let inventorySlots=Array.from({length:27},()=>null);
 let hotbar=Array(8).fill(null);
 let craftSlots=Array(4).fill(null);
+let tableCraftSlots=Array(9).fill(null);
 
 let gear={
 helmet:null,chest:null,legs:null,boots:null
@@ -330,13 +343,13 @@ Object.entries(gear).map(([slot,item])=>
 document.querySelector("#craftGrid").innerHTML=
 craftSlots.map((s,i)=>slotHTML("craft",i,s)).join("");
 
-const ready=craftSlots.every(s=>s?.item==="wood"&&s.count>=4);
+const ready=craftSlots.every(s=>s?.item==="wood"&&s.count>=1);
 const output=document.querySelector("#craftOutput");
 output.innerHTML=ready?`${itemIcon("build_table")}<span class="count">1</span>`:"?";
 output.style.opacity=ready?"1":".45";
 
 document.querySelector("#miniCraftStatus").textContent=
-ready?"Build Table ready! Click the output to collect it.":"Put 4 wood in each of the 4 squares.";
+ready?"Build Table ready! Click the output to collect it.":"Put 1 wood in each of the 4 squares (4 wood total).";
 
 document.querySelector("#craftStatus").textContent=
 hasBuildTableNearby()?"Build Table nearby: advanced recipes unlocked.":"Basic recipes only. Place a Build Table and stand nearby to unlock advanced recipes.";
@@ -348,6 +361,13 @@ const ready=hasItems(cost)&&!needsTable;
 const requirement=needsTable?"Requires nearby Build Table":Object.entries(cost).map(([k,v])=>`${itemName(k)} ×${v}`).join(", ");
 return `<div class="line"><span>${itemIcon(id)} ${name}<br><small class="muted">${requirement}</small></span><button ${ready?"":"disabled"} onclick="craftItem('${id}')">Make</button></div>`;
 }).join("");
+
+document.querySelector("#tableCraftGrid").innerHTML=tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
+const tableRecipe=getTableCraftRecipe();
+const tableOutput=document.querySelector("#tableCraftOutput");
+tableOutput.innerHTML=tableRecipe?`${itemIcon(tableRecipe[0])}<span class="count">${tableRecipe[3]}</span>`:"?";
+tableOutput.style.opacity=tableRecipe?"1":".45";
+document.querySelector("#tableCraftStatus").textContent=tableRecipe?`Ready to craft ${tableRecipe[1]} ×${tableRecipe[3]}. Click the output.`:"Put recipe materials into the 3×3 grid.";
 
 document.querySelector("#hp").textContent=hp;
 document.querySelector("#level").textContent=level;
@@ -363,6 +383,7 @@ function getSlots(area){
 if(area==="inventory")return inventorySlots;
 if(area==="hotbar")return hotbar;
 if(area==="craft")return craftSlots;
+if(area==="tableCraft")return tableCraftSlots;
 return null;
 }
 
@@ -475,10 +496,28 @@ targetSlots[Number(toIndex)]=source;
 }
 }
 
+function getTableCraftRecipe(){
+const available={};
+for(const stack of tableCraftSlots){if(stack)available[stack.item]=(available[stack.item]||0)+stack.count;}
+return recipes.find(([id,name,cost,n,level])=>level==="table"&&Object.entries(cost).every(([item,amount])=>(available[item]||0)>=amount))||null;
+}
+function collectTableCraft(){
+const recipe=getTableCraftRecipe();if(!recipe)return;
+const [id,name,cost,amount]=recipe;
+for(const [item,needed] of Object.entries(cost)){
+let left=needed;
+for(let i=0;i<tableCraftSlots.length&&left>0;i++){
+const stack=tableCraftSlots[i];if(stack?.item!==item)continue;
+const take=Math.min(left,stack.count);stack.count-=take;left-=take;
+if(stack.count<=0)tableCraftSlots[i]=null;
+}}
+addItem(id,amount);notify("Crafted "+name);renderUI();
+}
+
 function collectBuildTable(){
-const ready=craftSlots.every(s=>s?.item==="wood"&&s.count>=4);
+const ready=craftSlots.every(s=>s?.item==="wood"&&s.count>=1);
 if(!ready)return;
-for(const s of craftSlots)s.count-=4;
+for(const s of craftSlots)s.count-=1;
 for(let i=0;i<craftSlots.length;i++)if(craftSlots[i].count<=0)craftSlots[i]=null;
 addItem("build_table",1);
 notify("Crafted a Build Table!");
@@ -657,6 +696,9 @@ setupSlotEvents(document.querySelector("#mainGrid"));
 setupSlotEvents(document.querySelector("#invHotbar"));
 setupSlotEvents(document.querySelector("#gear"));
 setupSlotEvents(document.querySelector("#craftGrid"));
+setupSlotEvents(document.querySelector("#tableCraftGrid"));
+document.querySelector("#tableCraftOutput").onclick=collectTableCraft;
+document.querySelector("#closeTableCraft").onclick=()=>document.querySelector("#tableCraft").style.display="none";
 
 document.querySelector("#craftOutput").onclick=collectBuildTable;
 
@@ -751,6 +793,7 @@ if(d.drop)drops.push(d.drop);
 });
 
 socket.on("treeRemove",id=>trees=trees.filter(t=>t.id!==id));
+socket.on("treeGrow",tree=>{if(tree&&!trees.some(t=>t.id===tree.id))trees.push(tree);});
 
 /* ADDED: show trees again when the server regrows them */
 socket.on("treeGrow",tree=>{
@@ -812,8 +855,7 @@ notify("Move closer to the Build Table!");
 return;
 }
 
-craftOpen=true;
-document.querySelector("#craft").style.display="block";
+document.querySelector("#tableCraft").style.display="block";
 renderUI();
 notify("Build Table opened!");
 }
