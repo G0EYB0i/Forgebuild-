@@ -18,6 +18,8 @@ body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidd
 .table-inventory{display:grid;grid-template-columns:repeat(9,minmax(24px,1fr));gap:4px}
 .table-inventory .inv-slot{font-size:clamp(15px,2.5vw,23px)}
 .table-crafting-area{background:#0c1626aa;border:1px solid #435773;border-radius:8px;padding:10px}
+.mining-bar{position:absolute;left:2px;right:2px;bottom:2px;height:5px;background:#111;border-radius:4px;overflow:hidden}
+.mining-fill{height:100%;width:0;background:#f5d36b}
 #mineProgress{position:fixed;left:50%;top:58%;transform:translateX(-50%);width:150px;height:8px;background:#142238;border:1px solid #d8e5f5;border-radius:8px;overflow:hidden;display:none;z-index:5;pointer-events:none}
 #mineProgressFill{height:100%;width:0;background:#f4ce5e}
 .table-grid{display:grid;grid-template-columns:repeat(3,58px);gap:5px;justify-content:center;margin:12px auto}
@@ -39,6 +41,7 @@ h2,h3{margin:4px 0 10px}
 .slot small{position:absolute;bottom:0;right:3px;font-size:10px;color:#dbeafe}
 .slot.sel{border-color:#ffe082;box-shadow:0 0 0 2px #f59e0b66}
 .slot .count{position:absolute;bottom:1px;left:3px;font-size:11px;text-shadow:1px 1px #000}
+.build-table-icon{display:inline-block;width:23px;height:23px;border:2px solid #2b1b12;border-radius:2px;background:conic-gradient(#8b5a32 25%,#4b2e1b 0 50%,#8b5a32 0 75%,#4b2e1b 0);background-size:12px 12px;box-shadow:inset 1px 1px #c18a50;vertical-align:middle}
 .slot.empty{background:#17243a99}
 .inv-layout{display:grid;grid-template-columns:1fr 180px;gap:18px}
 .inv-grid{display:grid;grid-template-columns:repeat(9,minmax(28px,1fr));gap:4px}
@@ -132,7 +135,7 @@ h2,h3{margin:4px 0 10px}
 </div>
 
 <div id="tableCraft" class="panel">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>🛠 Build Table</h3><button id="closeTableCraft">Close</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Build Table</h3><button id="closeTableCraft">Close</button></div>
 <p class="muted">Your inventory is on the left. Move materials into the 3×3 crafting grid on the right.</p>
 <div class="table-workspace">
   <div>
@@ -246,7 +249,7 @@ const recipes=[
 const tileColors={
 1:"#58a65c",2:"#936744",3:"#8794a5",
 4:"#d17a42",5:"#343b4d",6:"#b48a57",
-7:"#6b8fb5",8:"#a98bd4"
+7:"#6b8fb5",8:"#80512f"
 };
 
 function resize(){
@@ -267,7 +270,7 @@ notify.timer=setTimeout(()=>n.style.opacity=0,2200);
 }
 
 function itemName(id){return items[id]?.[1]||id}
-function itemIcon(id){return items[id]?.[0]||"📦"}
+function itemIcon(id){return id==="build_table"?"<span class=\"build-table-icon\"></span>":(items[id]?.[0]||"📦")}
 
 function makeStack(item,count){
 if(!item||count<=0)return null;
@@ -283,7 +286,7 @@ return total;
 
 function addItem(item,amount=1){
 let left=amount;
-for(const slots of [inventorySlots,hotbar]){
+for(const slots of [hotbar,inventorySlots]){
   for(const s of slots){
     if(s&&s.item===item&&s.count<MAX_STACK){
       const moved=Math.min(left,MAX_STACK-s.count);
@@ -352,7 +355,7 @@ document.querySelector("#mainGrid").innerHTML=
 inventorySlots.map((s,i)=>slotHTML("inventory",i,s)).join("");
 
 document.querySelector("#invHotbar").innerHTML=
-hotbar.map((s,i)=>slotHTML("hotbar",i,s)).join("");
+hotbar.map((s,i)=>slotHTML("hotbar",i,s,String(i+1))).join("");
 
 document.querySelector("#hotbar").innerHTML=
 hotbar.map((s,i)=>`<div class="slot ${i===selected?"sel":""}" data-hot="${i}">${stackHTML(s)}<small>${i+1}</small></div>`).join("");
@@ -384,17 +387,13 @@ const requirement=needsTable?"Requires nearby Build Table":Object.entries(cost).
 return `<div class="line"><span>${itemIcon(id)} ${name}<br><small class="muted">${requirement}</small></span><button ${ready?"":"disabled"} onclick="craftItem('${id}')">Make</button></div>`;
 }).join("");
 
-document.querySelector("#tableInventoryGrid").innerHTML=
-inventorySlots.map((stack,i)=>slotHTML("inventory",i,stack)).join("");
-
-document.querySelector("#tableCraftGrid").innerHTML=
-tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
-
+document.querySelector("#tableInventoryGrid").innerHTML=inventorySlots.map((stack,i)=>slotHTML("inventory",i,stack)).join("");
+document.querySelector("#tableCraftGrid").innerHTML=tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
 const tableRecipe=getTableCraftRecipe();
 const tableOutput=document.querySelector("#tableCraftOutput");
 tableOutput.innerHTML=tableRecipe?`${itemIcon(tableRecipe[0])}<span class="count">${tableRecipe[3]}</span>`:"?";
 tableOutput.style.opacity=tableRecipe?"1":".45";
-document.querySelector("#tableCraftStatus").textContent=tableRecipe?`Ready to craft ${tableRecipe[1]} ×${tableRecipe[3]}. Click the output.`:"Put recipe materials in the 3×3 grid.";
+document.querySelector("#tableCraftStatus").textContent=tableRecipe?`Ready to craft ${tableRecipe[1]} ×${tableRecipe[3]}. Click the output.`:"Put recipe materials into the 3×3 grid.";
 
 document.querySelector("#hp").textContent=hp;
 document.querySelector("#level").textContent=level;
@@ -453,8 +452,7 @@ if(target){
 if(toArea==="gear"){
 if(validGear(target,fromIndex))setSlot(fromArea,fromIndex,makeStack(target,1));
 else setSlot(toArea,toIndex,makeStack(source,1));
-}
-else{
+}else{
 const slots=getSlots(toArea);
 if(slots)slots[Number(toIndex)]=target;
 }
@@ -533,7 +531,9 @@ return recipes.find(([id,name,cost,n,level])=>level==="table"&&Object.entries(co
 function collectTableCraft(){
 const recipe=getTableCraftRecipe();
 if(!recipe)return;
+
 const [id,name,cost,amount]=recipe;
+
 for(const [item,needed] of Object.entries(cost)){
 let left=needed;
 for(let i=0;i<tableCraftSlots.length&&left>0;i++){
@@ -543,7 +543,9 @@ const take=Math.min(left,stack.count);
 stack.count-=take;
 left-=take;
 if(stack.count<=0)tableCraftSlots[i]=null;
-}}
+}
+}
+
 addItem(id,amount);
 notify("Crafted "+name);
 renderUI();
@@ -552,8 +554,10 @@ renderUI();
 function collectBuildTable(){
 const ready=craftSlots.every(s=>s?.item==="wood"&&s.count>=1);
 if(!ready)return;
+
 for(const s of craftSlots)s.count-=1;
 for(let i=0;i<craftSlots.length;i++)if(craftSlots[i].count<=0)craftSlots[i]=null;
+
 addItem("build_table",1);
 notify("Crafted a Build Table!");
 renderUI();
@@ -562,10 +566,12 @@ renderUI();
 function craftItem(id){
 const r=recipes.find(r=>r[0]===id);
 if(!r||!hasItems(r[2]))return;
+
 if(r[4]==="table"&&!hasBuildTableNearby()){
 notify("You need to be near a placed Build Table");
 return;
 }
+
 removeItems(r[2]);
 addItem(id,r[3]);
 notify("Crafted "+itemName(id));
@@ -749,12 +755,14 @@ function toggle(which){
 if(which==="inv"){
 inventoryOpen=!inventoryOpen;
 document.querySelector("#inventory").style.display=inventoryOpen?"block":"none";
+
 if(!inventoryOpen&&heldStack){
 addItem(heldStack.item,heldStack.count);
 heldStack=null;
 renderUI();
 }
 }
+
 if(which==="craft"){
 craftOpen=!craftOpen;
 document.querySelector("#craft").style.display=craftOpen?"block":"none";
@@ -816,10 +824,12 @@ notify("Welcome to Forgebuild. Your adventure starts with nothing.");
 });
 
 socket.on("playerJoin",p=>players[p.id]=p);
+
 socket.on("playerMove",p=>{
 if(!p||p.id===myId)return;
 players[p.id]=p;
 });
+
 socket.on("playerLeave",id=>delete players[id]);
 
 socket.on("tileUpdate",d=>{
@@ -828,11 +838,14 @@ if(d.drop)drops.push(d.drop);
 });
 
 socket.on("treeRemove",id=>trees=trees.filter(t=>t.id!==id));
-socket.on("treeGrow",tree=>{if(tree&&!trees.some(t=>t.id===tree.id))trees.push(tree);});
+socket.on("treeGrow",tree=>{
+if(tree&&!trees.some(t=>t.id===tree.id))trees.push(tree);
+});
 
 socket.on("newDrop",drop=>drops.push(drop));
 socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));
 socket.on("picked",d=>addItem(d.item,d.amount||1));
+
 socket.on("structureUpdate",d=>{
 structures[d.key]=d.value;
 renderUI();
@@ -840,14 +853,23 @@ renderUI();
 
 addEventListener("keydown",e=>{
 const k=e.key.toLowerCase();
+const typing=e.target&&["INPUT","TEXTAREA"].includes(e.target.tagName);
+if(typing)return;
+
 keys[k]=true;
+
 if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+
 if(k==="e"&&!e.repeat)toggle("inv");
 if(k==="c"&&!e.repeat)toggle("craft");
 if(k==="m"&&!e.repeat)showMap=!showMap;
-if("12345678".includes(k))selected=Number(k)-1;
+if("12345678".includes(k)){
+selected=Number(k)-1;
+renderUI();
+}
 if(k==="g"&&!e.repeat)useGrapple();
 });
+
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 addEventListener("blur",()=>keys={});
 
@@ -862,7 +884,10 @@ if(e.button===0)mineOrUse();
 if(e.button===2)placeTile();
 });
 
-addEventListener("mouseup",e=>{if(e.button===0)stopMining();});
+addEventListener("mouseup",e=>{
+if(e.button===0)stopMining();
+});
+
 addEventListener("blur",stopMining);
 canvas.addEventListener("mouseleave",stopMining);
 
@@ -900,7 +925,11 @@ return {x:Math.floor(px/TILE),y:Math.floor(py/TILE)};
 function solidAt(tx,ty){
 if(tx<0||tx>=W||ty<0)return false;
 if(ty>=H)return true;
-return !!world[ty]?.[tx];
+if(world[ty]?.[tx])return true;
+
+return Object.values(structures).some(s=>
+s.kind==="build_table"&&s.x===tx&&s.y===ty
+);
 }
 
 function treeAt(wx,wy){
@@ -909,19 +938,15 @@ const left=tree.x*TILE-12;
 const right=tree.x*TILE+TILE+12;
 const top=(tree.y-tree.height)*TILE-12;
 const bottom=tree.y*TILE+8;
+
 if(wx>=left&&wx<=right&&wy>=top&&wy<=bottom)return tree;
 }
+
 return null;
 }
 
-/* Block breaking times */
 function getBlockBreakTime(tile){
-const times={
-1:0.22,  // Grass
-2:0.38,  // Dirt
-3:1.25,  // Stone
-4:1.7    // Copper
-};
+const times={1:0.22,2:0.38,3:1.25,4:1.7};
 return times[tile]??0.65;
 }
 
@@ -934,7 +959,9 @@ elapsed:0,
 duration:getBlockBreakTime(tile),
 sent:false
 };
-document.querySelector("#mineProgress").style.display="block";
+
+const bar=document.querySelector("#mineProgress");
+bar.style.display="block";
 updateMiningBar();
 }
 
@@ -946,7 +973,12 @@ if(bar)bar.style.display="none";
 
 function updateMiningBar(){
 const fill=document.querySelector("#mineProgressFill");
-if(fill)fill.style.width=mining?`${Math.min(100,mining.elapsed/mining.duration*100)}%`:"0%";
+
+if(fill){
+fill.style.width=mining?
+`${Math.min(100,mining.elapsed/mining.duration*100)}%`:
+"0%";
+}
 }
 
 function updateMining(dt){
@@ -957,10 +989,12 @@ const wx=mouse.x+camera.x;
 const wy=mouse.y+camera.y;
 const pointed=tileAt(wx,wy);
 
-if(current!==mining.tile||
+if(
+current!==mining.tile||
 pointed.x!==mining.x||
 pointed.y!==mining.y||
-Math.hypot(wx-(me.x+12),wy-(me.y+15))>170){
+Math.hypot(wx-(me.x+12),wy-(me.y+15))>170
+){
 stopMining();
 return;
 }
@@ -977,6 +1011,7 @@ stopMining();
 
 function mineOrUse(){
 if(!me)return;
+
 const wx=mouse.x+camera.x;
 const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
@@ -984,12 +1019,14 @@ const t=tileAt(wx,wy);
 if(Math.hypot(wx-(me.x+12),wy-(me.y+15))>170)return;
 
 const tree=treeAt(wx,wy);
+
 if(tree){
 socket.emit("breakTree",tree.id);
 return;
 }
 
 const tile=world[t.y]?.[t.x];
+
 if(tile){
 startMining(t,tile);
 return;
@@ -1000,26 +1037,48 @@ const item=stack?.item;
 
 if(item==="healing_potion"&&stack.count){
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 hp=Math.min(100,hp+35);
 notify("Restored health");
 renderUI();
 }
 
 if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&stack?.count){
+if(world[t.y]?.[t.x]||structures[`${t.x},${t.y}`]){
+notify("That space is occupied!");
+return;
+}
+
+if(
+t.x*TILE<me.x+PLAYER_W&&
+(t.x+1)*TILE>me.x&&
+t.y*TILE<me.y+PLAYER_H&&
+(t.y+1)*TILE>me.y
+){
+notify("You cannot place a block inside yourself!");
+return;
+}
+
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 socket.emit("structure",{kind:item,x:t.x,y:t.y});
 renderUI();
 }
 
 if(item==="void_blink"&&stack?.count){
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 me.x=wx;
 me.y=wy;
 me.vx=0;
 me.vy=0;
+
 renderUI();
 notify("Void blink!");
 }
@@ -1027,6 +1086,7 @@ notify("Void blink!");
 
 function placeTile(){
 if(!me)return;
+
 const wx=mouse.x+camera.x;
 const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
@@ -1036,19 +1096,46 @@ const item=stack?.item;
 if(Math.hypot(wx-me.x,wy-me.y)>150)return;
 
 if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&stack?.count){
+if(world[t.y]?.[t.x]||structures[`${t.x},${t.y}`]){
+notify("That space is occupied!");
+return;
+}
+
+if(
+t.x*TILE<me.x+PLAYER_W&&
+(t.x+1)*TILE>me.x&&
+t.y*TILE<me.y+PLAYER_H&&
+(t.y+1)*TILE>me.y
+){
+notify("You cannot place a block inside yourself!");
+return;
+}
+
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 socket.emit("structure",{kind:item,x:t.x,y:t.y});
 renderUI();
 return;
 }
 
-const map={dirt:2,stone:3,grass:1,wall:6,platform:7};
+const map={
+dirt:2,
+stone:3,
+grass:1,
+wall:6,
+platform:7,
+wood:8
+};
+
 const tile=map[item];
 
 if(tile&&stack?.count>0){
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 socket.emit("place",{...t,tile});
 renderUI();
 }
@@ -1056,15 +1143,25 @@ renderUI();
 
 function useGrapple(){
 if(!me)return;
+
 if(countItem("grappling_hook")){
-grapple={x:mouse.x+camera.x,y:mouse.y+camera.y};
+grapple={
+x:mouse.x+camera.x,
+y:mouse.y+camera.y
+};
 notify("Grapple engaged");
-}else notify("Craft a grappling hook first");
+}else{
+notify("Craft a grappling hook first");
+}
 }
 
 function movePlayer(dx,dy){
 const stepSize=8;
-const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/stepSize));
+const steps=Math.max(
+1,
+Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/stepSize)
+);
+
 const sx=dx/steps;
 const sy=dy/steps;
 
@@ -1075,18 +1172,24 @@ if(sx>0){
 const right=Math.floor((nextX+PLAYER_W-1)/TILE);
 const top=Math.floor((me.y+2)/TILE);
 const bottom=Math.floor((me.y+PLAYER_H-2)/TILE);
+
 if(solidAt(right,top)||solidAt(right,bottom)){
 me.x=right*TILE-PLAYER_W;
 me.vx=0;
-}else me.x=nextX;
+}else{
+me.x=nextX;
+}
 }else if(sx<0){
 const left=Math.floor(nextX/TILE);
 const top=Math.floor((me.y+2)/TILE);
 const bottom=Math.floor((me.y+PLAYER_H-2)/TILE);
+
 if(solidAt(left,top)||solidAt(left,bottom)){
 me.x=(left+1)*TILE;
 me.vx=0;
-}else me.x=nextX;
+}else{
+me.x=nextX;
+}
 }
 
 const nextY=me.y+sy;
@@ -1095,19 +1198,25 @@ if(sy>0){
 const bottom=Math.floor((nextY+PLAYER_H-1)/TILE);
 const left=Math.floor((me.x+2)/TILE);
 const right=Math.floor((me.x+PLAYER_W-2)/TILE);
+
 if(solidAt(left,bottom)||solidAt(right,bottom)){
 me.y=bottom*TILE-PLAYER_H;
 me.vy=0;
 me.onGround=true;
-}else me.y=nextY;
+}else{
+me.y=nextY;
+}
 }else if(sy<0){
 const top=Math.floor(nextY/TILE);
 const left=Math.floor((me.x+2)/TILE);
 const right=Math.floor((me.x+PLAYER_W-2)/TILE);
+
 if(solidAt(left,top)||solidAt(right,top)){
 me.y=(top+1)*TILE;
 me.vy=0;
-}else me.y=nextY;
+}else{
+me.y=nextY;
+}
 }
 }
 
@@ -1124,14 +1233,46 @@ ctx.fillStyle="#79502f";
 ctx.fillRect(x+11,ground-trunkHeight,10,trunkHeight);
 
 const leafTop=ground-trunkHeight-32;
+
 ctx.fillStyle="#246b32";
 ctx.fillRect(x-32,leafTop+16,96,48);
 ctx.fillRect(x-16,leafTop,64,80);
+
 ctx.fillStyle="#398c42";
 ctx.fillRect(x-16,leafTop,32,16);
 ctx.fillRect(x+16,leafTop+16,32,16);
 ctx.fillRect(x-32,leafTop+32,16,16);
 ctx.fillRect(x+48,leafTop+32,16,16);
+}
+
+function drawBuildTable(px,py){
+ctx.fillStyle="#2b1b12";
+ctx.fillRect(px,py,TILE,TILE);
+
+const colors=["#8b5a32","#4b2e1b"];
+const cell=8;
+
+for(let row=0;row<4;row++){
+for(let col=0;col<4;col++){
+ctx.fillStyle=colors[(row+col)%2];
+ctx.fillRect(
+px+1+col*cell,
+py+1+row*cell,
+cell-1,
+cell-1
+);
+}
+}
+
+ctx.fillStyle="#c18a50";
+ctx.fillRect(px+2,py+2,12,2);
+
+ctx.fillStyle="#21150f";
+ctx.fillRect(px+1,py+TILE-3,TILE-2,2);
+
+ctx.strokeStyle="#24170f";
+ctx.lineWidth=2;
+ctx.strokeRect(px+1,py+1,TILE-2,TILE-2);
 }
 
 function draw(){
@@ -1145,11 +1286,13 @@ return;
 
 camera.x=Math.max(0,Math.min(W*TILE-w,me.x-w/2));
 camera.y=Math.max(0,Math.min(H*TILE-h,me.y-h/2));
+
 ctx.clearRect(0,0,w,h);
 
 const sky=ctx.createLinearGradient(0,0,0,h);
 sky.addColorStop(0,"#78c8e5");
 sky.addColorStop(1,"#d9eff0");
+
 ctx.fillStyle=sky;
 ctx.fillRect(0,0,w,h);
 
@@ -1161,6 +1304,7 @@ const ey=Math.min(H,sy+Math.ceil(h/TILE)+2);
 for(let y=sy;y<ey;y++){
 for(let x=sx;x<ex;x++){
 const t=world[y]?.[x];
+
 if(!t)continue;
 
 const px=x*TILE-camera.x;
@@ -1168,6 +1312,7 @@ const py=y*TILE-camera.y;
 
 ctx.fillStyle=tileColors[t]||"#777";
 ctx.fillRect(px,py,TILE,TILE);
+
 ctx.strokeStyle="#0002";
 ctx.strokeRect(px,py,TILE,TILE);
 
@@ -1179,23 +1324,58 @@ ctx.fillRect(px+10,py+10,10,10);
 }
 
 for(const tree of trees){
-if(tree.x<sx-2||tree.x>ex+2||tree.y<sy-8||tree.y>ey+2)continue;
+if(
+tree.x<sx-2||
+tree.x>ex+2||
+tree.y<sy-8||
+tree.y>ey+2
+)continue;
+
 drawTree(tree);
 }
 
 for(const [key,s] of Object.entries(structures)){
 const [x,y]=key.split(",").map(Number);
+
 if(x<sx-2||x>ex||y<sy-2||y>ey)continue;
+
+if(s.kind==="build_table"){
+drawBuildTable(
+x*TILE-camera.x,
+y*TILE-camera.y
+);
+}else{
 ctx.font="24px sans-serif";
-ctx.fillText(({campfire:"🔥",build_table:"🛠️",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",x*TILE-camera.x,y*TILE-camera.y+25);
+ctx.fillText(
+({campfire:"🔥",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",
+x*TILE-camera.x,
+y*TILE-camera.y+25
+);
+}
 }
 
 for(const d of drops){
+if(d.item==="build_table"){
+drawBuildTable(
+d.x-camera.x-10,
+d.y-camera.y-10
+);
+}else{
 ctx.font="17px sans-serif";
-ctx.fillText(itemIcon(d.item),d.x-camera.x,d.y-camera.y);
+ctx.fillText(
+itemIcon(d.item),
+d.x-camera.x,
+d.y-camera.y
+);
+}
+
 if(d.amount>1){
 ctx.font="10px system-ui";
-ctx.fillText(String(d.amount),d.x-camera.x+10,d.y-camera.y+10);
+ctx.fillText(
+String(d.amount),
+d.x-camera.x+10,
+d.y-camera.y+10
+);
 }
 }
 
@@ -1203,20 +1383,30 @@ if(grapple){
 ctx.strokeStyle="#f5e6a8";
 ctx.lineWidth=3;
 ctx.beginPath();
-ctx.moveTo(me.x-camera.x+12,me.y-camera.y+12);
-ctx.lineTo(grapple.x-camera.x,grapple.y-camera.y);
+ctx.moveTo(
+me.x-camera.x+12,
+me.y-camera.y+12
+);
+ctx.lineTo(
+grapple.x-camera.x,
+grapple.y-camera.y
+);
 ctx.stroke();
 }
 
 for(const p of Object.values(players)){
 if(!p)continue;
+
 const px=p.x-camera.x;
 const py=p.y-camera.y;
+
 ctx.fillStyle=p.color||"#e9a";
 ctx.fillRect(px,py,PLAYER_W,PLAYER_H);
+
 ctx.fillStyle="#172033";
 ctx.fillRect(px+5,py+7,4,4);
 ctx.fillRect(px+15,py+7,4,4);
+
 ctx.fillStyle="#102033";
 ctx.font="12px system-ui";
 ctx.textAlign="center";
@@ -1235,15 +1425,24 @@ ctx.fill();
 if(showMap){
 ctx.fillStyle="#101827dd";
 ctx.fillRect(20,80,Math.min(420,w-40),190);
+
 ctx.fillStyle="#d9efff";
 ctx.font="14px system-ui";
 ctx.textAlign="left";
 ctx.fillText("WORLD MAP — your position",32,102);
+
 const mw=Math.min(390,w-64);
+
 ctx.fillStyle="#567";
 ctx.fillRect(32,115,mw,130);
+
 ctx.fillStyle="#f9d66b";
-ctx.fillRect(32+me.x/(W*TILE)*mw-3,115+me.y/(H*TILE)*130-3,7,7);
+ctx.fillRect(
+32+me.x/(W*TILE)*mw-3,
+115+me.y/(H*TILE)*130-3,
+7,
+7
+);
 }
 
 requestAnimationFrame(draw);
@@ -1257,6 +1456,7 @@ return;
 
 const dt=Math.min(.035,(ts-last)/1000||.016);
 last=ts;
+
 updateMining(dt);
 
 const left=!!(keys.a||keys.arrowleft);
@@ -1264,10 +1464,10 @@ const right=!!(keys.d||keys.arrowright);
 const jump=!!(keys[" "]||keys.w||keys.arrowup);
 
 me.vx=(Number(right)-Number(left))*220;
+
 if(left)facing=-1;
 if(right)facing=1;
 
-/* Reduced jump height: approximately two blocks */
 if(jump&&me.onGround){
 me.vy=-375;
 me.onGround=false;
@@ -1279,23 +1479,37 @@ if(grapple){
 const dx=grapple.x-(me.x+12);
 const dy=grapple.y-(me.y+12);
 const dist=Math.hypot(dx,dy);
+
 me.vx+=dx/(dist||1)*500*dt;
 me.vy+=dy/(dist||1)*500*dt;
+
 if(dist<30)grapple=null;
 }
 
 me.vy+=(gliding?450:1100)*dt;
+
 if(gliding)me.vy=Math.min(me.vy,110);
+
 me.vy=Math.min(me.vy,750);
 me.onGround=false;
+
 movePlayer(me.vx*dt,me.vy*dt);
 
 for(const d of drops){
-if(Math.hypot(d.x-(me.x+12),d.y-(me.y+15))<35)socket.emit("dropPickup",d.id);
+if(Math.hypot(d.x-(me.x+12),d.y-(me.y+15))<35){
+socket.emit("dropPickup",d.id);
+}
 }
 
 if(ts-lastNetwork>80){
-socket.emit("move",{x:me.x,y:me.y,vx:me.vx,vy:me.vy,facing});
+socket.emit("move",{
+x:me.x,
+y:me.y,
+vx:me.vx,
+vy:me.vy,
+facing
+});
+
 lastNetwork=ts;
 }
 
