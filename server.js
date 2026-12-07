@@ -1,4 +1,3 @@
-
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -14,7 +13,6 @@ const H = 90;
 const TILE = 32;
 const TREE_REGROW_TIME = 60000;
 
-// Generate a completely new world whenever the server starts.
 function generateWorld() {
   return Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (_, x) => {
@@ -34,17 +32,11 @@ function generateWorld() {
 }
 
 const world = generateWorld();
-
 const trees = [];
 let nextTreeId = 1;
 
 function createTree(x, surfaceY, height) {
-  return {
-    id: nextTreeId++,
-    x,
-    y: surfaceY,
-    height
-  };
+  return { id: nextTreeId++, x, y: surfaceY, height };
 }
 
 function generateTrees() {
@@ -77,24 +69,18 @@ const structures = {};
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
-// Grow a tree back after it has been chopped.
 function scheduleTreeRegrowth(x, y, height) {
   setTimeout(() => {
-    // Only regrow if the original ground is still grass.
     if (world[y]?.[x] !== 1) return;
-
-    // Avoid growing a tree directly beside another tree.
     if (trees.some(tree => Math.abs(tree.x - x) < 4)) return;
 
     const tree = createTree(x, y, height);
     trees.push(tree);
-
     io.emit("treeGrow", tree);
   }, TREE_REGROW_TIME);
 }
 
 io.on("connection", socket => {
-
   socket.on("join", name => {
     if (players[socket.id]) return;
 
@@ -155,6 +141,7 @@ io.on("connection", socket => {
       tile === 2 ? "dirt" :
       tile === 3 ? "stone" :
       tile === 4 ? "copper_ore" :
+      tile === 8 ? "wood" :
       "stone";
 
     const drop = {
@@ -203,7 +190,6 @@ io.on("connection", socket => {
     io.emit("treeRemove", tree.id);
     io.emit("newDrop", woodDrop);
 
-    // Regrow this tree after 60 seconds.
     scheduleTreeRegrowth(tree.x, tree.y, tree.height);
   });
 
@@ -219,6 +205,8 @@ io.on("connection", socket => {
       world[y][x] !== 0 ||
       ![1, 2, 3, 6, 7, 8].includes(tile)
     ) return;
+
+    if (structures[`${x},${y}`]) return;
 
     world[y][x] = tile;
     io.emit("tileUpdate", { x, y, tile });
@@ -266,6 +254,16 @@ io.on("connection", socket => {
 
     const key = `${x},${y}`;
 
+    if (world[y][x] !== 0 || structures[key]) return;
+
+    const overlapsPlayer =
+      x * TILE < me.x + 24 &&
+      (x + 1) * TILE > me.x &&
+      y * TILE < me.y + 30 &&
+      (y + 1) * TILE > me.y;
+
+    if (overlapsPlayer) return;
+
     structures[key] = {
       kind: s.kind,
       x,
@@ -282,7 +280,6 @@ io.on("connection", socket => {
     delete players[socket.id];
     io.emit("playerLeave", socket.id);
   });
-
 });
 
 const PORT = process.env.PORT || 3000;
