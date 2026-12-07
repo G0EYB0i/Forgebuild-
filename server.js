@@ -1,4 +1,4 @@
-first server js const express = require("express");
+const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 
@@ -178,17 +178,26 @@ io.on("connection", socket => {
     trees.splice(index, 1);
 
     const woodDrop = {
-      id: `${Date.now()}-${Math.random()}`,
-      x: tree.x * TILE + TILE / 2,
+      id: `${Date.now()}-${Math.random()}-wood`,
+      x: tree.x * TILE + TILE / 2 - 10,
       y: tree.y * TILE - 10,
       item: "wood",
       amount: 4 + Math.floor(Math.random() * 4)
     };
 
-    drops.push(woodDrop);
+    const fiberDrop = {
+      id: `${Date.now()}-${Math.random()}-fiber`,
+      x: tree.x * TILE + TILE / 2 + 12,
+      y: tree.y * TILE - 10,
+      item: "fiber",
+      amount: 2 + Math.floor(Math.random() * 3)
+    };
+
+    drops.push(woodDrop, fiberDrop);
 
     io.emit("treeRemove", tree.id);
     io.emit("newDrop", woodDrop);
+    io.emit("newDrop", fiberDrop);
 
     scheduleTreeRegrowth(tree.x, tree.y, tree.height);
   });
