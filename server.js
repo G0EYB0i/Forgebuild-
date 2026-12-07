@@ -444,7 +444,7 @@ io.on("connection", socket => {
       tile === 3 ? "stone" :
       tile === 4 ? "copper_ore" :
       tile === 8 ? "wood" :
-      tile === 9 ? "planks" :
+      tile === 9 ? "plank" :
       "stone";
 
     const drop = makeDrop(
