@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -84,22 +85,18 @@ h2,h3{margin:4px 0 10px}
 <div id="inventory" class="panel">
 <h3>🎒 Inventory</h3>
 <p class="muted">Drag items between slots. Right-click to split a stack. You can also click slots to move items.</p>
-
 <div class="inv-layout">
   <div>
     <div class="section-title">Main inventory</div>
     <div id="mainGrid" class="inv-grid"></div>
-
     <div class="section-title">Hotbar</div>
     <div id="invHotbar" class="inv-grid"></div>
   </div>
-
   <div class="inv-side">
     <div>
       <div class="section-title">Armor</div>
       <div id="gear" class="armor-row"></div>
     </div>
-
     <div>
       <div class="section-title">Crafting</div>
       <div class="craft-row">
@@ -251,7 +248,6 @@ return total;
 
 function addItem(item,amount=1){
 let left=amount;
-
 for(const slots of [inventorySlots,hotbar]){
   for(const s of slots){
     if(s&&s.item===item&&s.count<MAX_STACK){
@@ -448,38 +444,19 @@ const sourceSlots=getSlots(fromArea);
 const targetSlots=getSlots(toArea);
 if(!sourceSlots||!targetSlots)return;
 
-if(rightClick){
 if(heldStack){
-if(!target||target.item===heldStack.item){
-if(!target)targetSlots[Number(toIndex)]=makeStack(heldStack.item,1);
-else if(target.count<MAX_STACK)target.count++;
-else return;
-heldStack.count--;
-if(heldStack.count<=0)heldStack=null;
-}
-}else if(source.count>1){
-const take=Math.ceil(source.count/2);
-heldStack=makeStack(source.item,take);
-source.count-=take;
-}else{
-heldStack=source;
-sourceSlots[Number(fromIndex)]=null;
-}
-return;
-}
-
-if(heldStack){
-if(!target){
+const targetStack=targetSlots[Number(toIndex)];
+if(!targetStack){
 targetSlots[Number(toIndex)]=heldStack;
 heldStack=null;
-}else if(target.item===heldStack.item){
-const moved=Math.min(heldStack.count,MAX_STACK-target.count);
-target.count+=moved;
+}else if(targetStack.item===heldStack.item){
+const moved=Math.min(heldStack.count,MAX_STACK-targetStack.count);
+targetStack.count+=moved;
 heldStack.count-=moved;
 if(heldStack.count<=0)heldStack=null;
 }else{
 targetSlots[Number(toIndex)]=heldStack;
-heldStack=target;
+heldStack=targetStack;
 }
 return;
 }
@@ -522,9 +499,8 @@ notify("Crafted "+itemName(id));
 
 window.craftItem=craftItem;
 
-
+/* UPDATED: right-click stack splitting and one-item placement */
 function setupSlotEvents(container){
-
   container.addEventListener("click",e=>{
     const slot=e.target.closest("[data-area]");
     if(!slot)return;
@@ -554,10 +530,7 @@ function setupSlotEvents(container){
           slots[Number(index)]=heldStack;
           heldStack=null;
         }else if(targetStack.item===heldStack.item){
-          const moved=Math.min(
-            heldStack.count,
-            MAX_STACK-targetStack.count
-          );
+          const moved=Math.min(heldStack.count,MAX_STACK-targetStack.count);
           targetStack.count+=moved;
           heldStack.count-=moved;
           if(heldStack.count<=0)heldStack=null;
@@ -577,45 +550,55 @@ function setupSlotEvents(container){
     renderUI();
   });
 
-  // Two-finger click / right-click
   container.addEventListener("contextmenu",e=>{
     const slot=e.target.closest("[data-area]");
     if(!slot)return;
 
     e.preventDefault();
-    e.stopPropagation();
 
     const area=slot.dataset.area;
-    const index=Number(slot.dataset.index);
+    const index=slot.dataset.index;
 
-    if(area==="gear")return;
+    if(area==="gear"){
+      const target=getSlot(area,index);
+
+      if(heldStack&&target&&validGear(heldStack.item,index)){
+        setSlot(area,index,makeStack(heldStack.item,1));
+        heldStack.count--;
+        if(heldStack.count<=0)heldStack=null;
+      }else if(!heldStack&&target){
+        heldStack=makeStack(target,1);
+        setSlot(area,index,null);
+      }
+
+      renderUI();
+      return;
+    }
 
     const slots=getSlots(area);
     if(!slots)return;
 
-    const stack=slots[index];
+    const target=slots[Number(index)];
 
     if(heldStack){
-      if(!stack){
-        slots[index]=makeStack(heldStack.item,1);
+      if(!target){
+        slots[Number(index)]=makeStack(heldStack.item,1);
         heldStack.count--;
-      }else if(
-        stack.item===heldStack.item &&
-        stack.count<MAX_STACK
-      ){
-        stack.count++;
+      }else if(target.item===heldStack.item&&target.count<MAX_STACK){
+        target.count++;
         heldStack.count--;
-      }else{
-        return;
       }
 
       if(heldStack.count<=0)heldStack=null;
-
-    }else if(stack&&stack.count>1){
-      const half=Math.ceil(stack.count/2);
-
-      heldStack=makeStack(stack.item,half);
-      stack.count-=half;
+    }else if(target){
+      if(target.count>1){
+        const take=Math.ceil(target.count/2);
+        heldStack=makeStack(target.item,take);
+        target.count-=take;
+      }else{
+        heldStack=target;
+        slots[Number(index)]=null;
+      }
     }
 
     renderUI();
@@ -651,10 +634,7 @@ function setupSlotEvents(container){
     e.preventDefault();
 
     try{
-      const source=JSON.parse(
-        e.dataTransfer.getData("text/plain")
-      );
-
+      const source=JSON.parse(e.dataTransfer.getData("text/plain"));
       moveStack(
         source.area,
         source.index,
@@ -662,7 +642,6 @@ function setupSlotEvents(container){
         target.dataset.index,
         false
       );
-
       renderUI();
     }catch(err){}
   });
@@ -672,70 +651,6 @@ function setupSlotEvents(container){
       el.classList.remove("dragging");
     });
   });
-}
-
-}else{
-const slots=getSlots(area);
-const targetStack=slots[Number(index)];
-if(!targetStack){
-slots[Number(index)]=heldStack;
-heldStack=null;
-}else if(targetStack.item===heldStack.item){
-const moved=Math.min(heldStack.count,MAX_STACK-targetStack.count);
-targetStack.count+=moved;
-heldStack.count-=moved;
-if(heldStack.count<=0)heldStack=null;
-}else{
-slots[Number(index)]=heldStack;
-heldStack=targetStack;
-}
-}
-}else{
-const stack=getSlot(area,index);
-if(stack){
-heldStack=makeStack(stack.item,stack.count);
-setSlot(area,index,null);
-}
-}
-renderUI();
-});
-
-container.addEventListener("contextmenu",e=>{
-const slot=e.target.closest("[data-area]");
-if(!slot)return;
-e.preventDefault();
-moveStack(slot.dataset.area,slot.dataset.index,slot.dataset.area,slot.dataset.index,true);
-renderUI();
-});
-
-container.addEventListener("dragstart",e=>{
-const slot=e.target.closest("[data-area]");
-if(!slot)return;
-const stack=getSlot(slot.dataset.area,slot.dataset.index);
-if(!stack){e.preventDefault();return;}
-e.dataTransfer.setData("text/plain",JSON.stringify({area:slot.dataset.area,index:slot.dataset.index}));
-e.dataTransfer.effectAllowed="move";
-slot.classList.add("dragging");
-});
-
-container.addEventListener("dragover",e=>{
-if(e.target.closest("[data-area]"))e.preventDefault();
-});
-
-container.addEventListener("drop",e=>{
-const target=e.target.closest("[data-area]");
-if(!target)return;
-e.preventDefault();
-try{
-const source=JSON.parse(e.dataTransfer.getData("text/plain"));
-moveStack(source.area,source.index,target.dataset.area,target.dataset.index,false);
-renderUI();
-}catch(err){}
-});
-
-container.addEventListener("dragend",()=>{
-container.querySelectorAll(".dragging").forEach(el=>el.classList.remove("dragging"));
-});
 }
 
 setupSlotEvents(document.querySelector("#mainGrid"));
@@ -836,6 +751,14 @@ if(d.drop)drops.push(d.drop);
 });
 
 socket.on("treeRemove",id=>trees=trees.filter(t=>t.id!==id));
+
+/* ADDED: show trees again when the server regrows them */
+socket.on("treeGrow",tree=>{
+  if(!trees.some(t=>t.id===tree.id)){
+    trees.push(tree);
+  }
+});
+
 socket.on("newDrop",drop=>drops.push(drop));
 socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));
 socket.on("picked",d=>addItem(d.item,d.amount||1));
@@ -867,7 +790,34 @@ if(!me)return;
 if(e.button===0)mineOrUse();
 if(e.button===2)placeTile();
 });
- canvas.addEventListener("contextmenu",e=>{   e.preventDefault();    if(!me)return;    const wx=mouse.x+camera.x;   const wy=mouse.y+camera.y;   const tile=tileAt(wx,wy);   const key=`${tile.x},${tile.y}`;    const structure=structures[key];    if(structure?.kind==="build_table"){     const distance=Math.hypot(       tile.x*TILE+16-(me.x+12),       tile.y*TILE+16-(me.y+15)     );      if(distance>TILE*6){       notify("Move closer to the Build Table!");       return;     }      craftOpen=true;     document.querySelector("#craft").style.display="block";      renderUI();     notify("Build Table opened!");   } });
+
+canvas.addEventListener("contextmenu",e=>{
+e.preventDefault();
+if(!me)return;
+
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
+const tile=tileAt(wx,wy);
+const key=`${tile.x},${tile.y}`;
+const structure=structures[key];
+
+if(structure?.kind==="build_table"){
+const distance=Math.hypot(
+tile.x*TILE+16-(me.x+12),
+tile.y*TILE+16-(me.y+15)
+);
+
+if(distance>TILE*6){
+notify("Move closer to the Build Table!");
+return;
+}
+
+craftOpen=true;
+document.querySelector("#craft").style.display="block";
+renderUI();
+notify("Build Table opened!");
+}
+});
 
 function tileAt(px,py){
 return {x:Math.floor(px/TILE),y:Math.floor(py/TILE)};
