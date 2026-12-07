@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -18,6 +17,8 @@ body{margin:0;background:#101827;color:#e8f0ff;font:14px system-ui;overflow:hidd
 .table-workspace{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:20px;align-items:start}
 .table-inventory{display:grid;grid-template-columns:repeat(9,minmax(24px,1fr));gap:4px}
 .table-inventory .inv-slot{font-size:clamp(15px,2.5vw,23px)}
+.table-hotbar{display:grid;grid-template-columns:repeat(8,minmax(24px,1fr));gap:4px}
+.table-hotbar .inv-slot{font-size:clamp(15px,2.5vw,23px)}
 .table-crafting-area{background:#0c1626aa;border:1px solid #435773;border-radius:8px;padding:10px}
 .mining-bar{position:absolute;left:2px;right:2px;bottom:2px;height:5px;background:#111;border-radius:4px;overflow:hidden}
 .mining-fill{height:100%;width:0;background:#f5d36b}
@@ -33,14 +34,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .line{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid #ffffff14}
 #notice{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#111b2ddd;padding:8px 14px;border-radius:8px;pointer-events:none;z-index:4}
 #login{position:fixed;inset:0;background:#0c1422dd;display:grid;place-items:center;z-index:5}
-#login>div,#customize>div{background:#17243a;padding:26px;border:1px solid #7186a5;border-radius:14px;width:min(390px,92vw);box-shadow:0 16px 60px #0008}
-#customize{position:fixed;inset:0;background:#0c1422ed;display:none;place-items:center;z-index:5}
-.account-actions{display:flex;gap:8px}.account-actions button{flex:1;padding:10px}
-.account-error{color:#ff9c9c;min-height:18px;font-size:12px}
-.custom-grid{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:center}
-#characterPreview{width:100px;height:130px;background:#0b1422;border:1px solid #60738e;border-radius:8px;image-rendering:pixelated}
-.custom-grid label{display:block;color:#b8c8dc;font-size:12px;margin:7px 0 3px}
-.custom-grid select{width:100%;background:#0c1422;color:#fff;border:1px solid #7186a5;border-radius:6px;padding:7px}
+#login>div{background:#17243a;padding:28px;border:1px solid #7186a5;border-radius:14px;width:min(360px,90vw)}
 input{background:#0c1422;color:white;border:1px solid #7186a5;border-radius:6px;padding:9px;width:100%;margin:8px 0}
 h2,h3{margin:4px 0 10px}
 #help{left:12px;bottom:12px;max-width:360px;z-index:1}
@@ -49,8 +43,8 @@ h2,h3{margin:4px 0 10px}
 .slot small{position:absolute;bottom:0;right:3px;font-size:10px;color:#dbeafe}
 .slot.sel{border-color:#ffe082;box-shadow:0 0 0 2px #f59e0b66}
 .slot .count{position:absolute;bottom:1px;left:3px;font-size:11px;text-shadow:1px 1px #000}
-.build-table-icon{display:inline-block;width:23px;height:23px;border:2px solid #2b1b12;border-radius:2px;background:conic-gradient(#8b5a32 25%,#4b2e1b 0 50%,#8b5a32 0 75%,#4b2e1b 0);background-size:12px 12px;box-shadow:inset 1px 1px #c18a50;vertical-align:middle}
 .slot.empty{background:#17243a99}
+.build-table-icon{display:inline-block;width:23px;height:23px;border:2px solid #2b1b12;border-radius:2px;background:conic-gradient(#8b5a32 25%,#4b2e1b 0 50%,#8b5a32 0 75%,#4b2e1b 0);background-size:12px 12px;box-shadow:inset 1px 1px #c18a50;vertical-align:middle}
 .inv-layout{display:grid;grid-template-columns:1fr 180px;gap:18px}
 .inv-grid{display:grid;grid-template-columns:repeat(9,minmax(28px,1fr));gap:4px}
 .inv-slot{aspect-ratio:1;background:#1b2b43;border:2px solid #52647e;border-radius:5px;display:grid;place-items:center;position:relative;font-size:clamp(16px,3vw,25px);cursor:pointer;user-select:none;min-width:0}
@@ -71,7 +65,7 @@ h2,h3{margin:4px 0 10px}
 @media(max-width:650px){
 .table-workspace{grid-template-columns:1fr}
 #tableCraft{width:96vw}
-.table-inventory .inv-slot{font-size:16px}
+.table-inventory .inv-slot,.table-hotbar .inv-slot{font-size:16px}
 }
 @media(max-width:550px){
 .inv-layout{grid-template-columns:1fr}
@@ -86,30 +80,11 @@ h2,h3{margin:4px 0 10px}
 
 <div id="login">
 <div>
-<h2>FORGEBUILD</h2>
-<p class="muted">Log in or create an account. Your inventory and character are saved to your account.</p>
-<input id="accountName" maxlength="16" autocomplete="username" placeholder="Username (3–16 letters/numbers)">
-<input id="accountPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="Password (at least 8 characters)">
-<div class="account-actions"><button id="loginButton">Log in</button><button id="registerButton">Create account</button></div>
-<p id="accountError" class="account-error"></p>
-<p class="muted">Passwords are stored as secure hashes, not readable text. Do not reuse an important password.</p>
-</div>
-</div>
-
-<div id="customize">
-<div>
-<h2>Customize your character</h2>
-<p class="muted">Choose your simple pixel character's clothes and colors.</p>
-<div class="custom-grid">
-<canvas id="characterPreview" width="100" height="130"></canvas>
-<div>
-<label for="shirtColor">Shirt</label><select id="shirtColor"><option value="#3b82f6">Blue</option><option value="#c65b55">Red</option><option value="#4b9b68">Green</option><option value="#b28a45">Gold</option><option value="#8b6bc1">Purple</option><option value="#d7dce5">White</option></select>
-<label for="pantsColor">Pants</label><select id="pantsColor"><option value="#34445f">Navy</option><option value="#6a4937">Brown</option><option value="#3c654b">Green</option><option value="#4b4b55">Charcoal</option><option value="#9b9ca5">Gray</option></select>
-<label for="skinColor">Skin</label><select id="skinColor"><option value="#d9a078">Warm</option><option value="#f0c7a2">Light</option><option value="#a96e4e">Tan</option><option value="#70452f">Deep</option></select>
-<label for="hairColor">Hair</label><select id="hairColor"><option value="#49301f">Brown</option><option value="#211d1b">Black</option><option value="#d2a34b">Blond</option><option value="#a64b35">Auburn</option><option value="#d8d8dc">Silver</option></select>
-</div>
-</div>
-<button id="enterWorld" style="width:100%;padding:10px;margin-top:14px">Enter World</button>
+<h2>⚒ FORGEBUILD</h2>
+<p class="muted">A shared world of crafting, exploring and strange technology.</p>
+<input id="name" maxlength="16" placeholder="Choose a player name" value="Wanderer">
+<button id="join">Enter world</button>
+<p class="muted">Start with nothing. Gather resources and build your way up.</p>
 </div>
 </div>
 
@@ -163,11 +138,13 @@ h2,h3{margin:4px 0 10px}
 
 <div id="tableCraft" class="panel">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Build Table</h3><button id="closeTableCraft">Close</button></div>
-<p class="muted">Your inventory is on the left. Move materials into the 3×3 crafting grid on the right.</p>
+<p class="muted">Your inventory and hotbar are on the left. Move materials into the 3×3 crafting grid on the right.</p>
 <div class="table-workspace">
   <div>
     <div class="section-title">Your inventory</div>
     <div id="tableInventoryGrid" class="table-inventory"></div>
+    <div class="section-title">Hotbar</div>
+    <div id="tableHotbarGrid" class="table-hotbar"></div>
   </div>
   <div class="table-crafting-area">
     <div class="section-title">Crafting grid</div>
@@ -210,9 +187,6 @@ let hp=100,xp=0,level=1;
 let last=0,lastNetwork=0;
 let heldStack=null;
 let mining=null;
-let authToken=null, accountState=null;
-let appearance={shirt:"#3b82f6",pants:"#34445f",skin:"#d9a078",hair:"#49301f"};
-let remoteTargets=Object.create(null);
 
 let inventorySlots=Array.from({length:27},()=>null);
 let hotbar=Array(8).fill(null);
@@ -224,27 +198,41 @@ helmet:null,chest:null,legs:null,boots:null
 };
 
 const items={
-grass:["🌱","Grass"],dirt:["🟫","Dirt"],stone:["🪨","Stone"],wood:["🪵","Wood"],
-plank:["🪵","Planks"],sticks:["🪵","Sticks"],fiber:["🌿","Fiber"],rope:["🪢","Rope"],
-copper_ore:["🟠","Copper ore"],copper_ingot:["🟧","Copper ingot"],iron_ore:["⚙️","Iron ore"],iron_ingot:["🔩","Iron ingot"],
-crystal:["💎","Sky crystal"],star_shard:["✨","Star shard"],leather:["🟤","Leather"],gel:["🟢","Jelly"],
-wood_sword:["🗡️","Wooden sword"],wood_pick:["⛏️","Wooden pickaxe"],wood_shovel:["🪏","Wooden shovel"],wood_hoe:["🔨","Wooden hoe"],wood_axe:["🪓","Wooden axe"],
-stone_pick:["⛏️","Stone pickaxe"],copper_sword:["🗡️","Copper sword"],
-grappling_hook:["🪝","Grappling hook"],glider:["🪂","Cloud glider"],
-wood_helmet:["🪖","Wood helmet"],copper_chest:["🦺","Copper chestplate"],wood_legs:["🩳","Wood leggings"],swift_boots:["🥾","Swift boots"],
-lantern:["🏮","Glow lantern"],campfire:["🔥","Campfire"],build_table:["🛠️","Build Table"],workbench:["🛠️","Workbench"],
-wall:["🧱","Wall"],platform:["🪵","Platform"],healing_potion:["🧪","Healing tonic"],storm_bow:["🏹","Storm bow"],wind_totem:["🌪️","Wind totem"],void_blink:["🌀","Void blink"]
+grass:["🌱","Grass"],dirt:["🟫","Dirt"],
+stone:["🪨","Stone"],wood:["🪵","Wood"],
+plank:["🪚","Planks"],fiber:["🌿","Fiber"],
+rope:["🪢","Rope"],copper_ore:["🟠","Copper ore"],
+copper_ingot:["🟧","Copper ingot"],
+iron_ore:["⚙️","Iron ore"],
+iron_ingot:["🔩","Iron ingot"],
+crystal:["💎","Sky crystal"],
+star_shard:["✨","Star shard"],
+leather:["🟤","Leather"],gel:["🟢","Jelly"],
+wood_pick:["⛏️","Wood pickaxe"],
+stone_pick:["⚒️","Stone pickaxe"],
+copper_sword:["🗡️","Copper sword"],
+grappling_hook:["🪝","Grappling hook"],
+glider:["🪂","Cloud glider"],
+wood_helmet:["🪖","Wood helmet"],
+copper_chest:["🦺","Copper chestplate"],
+wood_legs:["🩳","Wood leggings"],
+swift_boots:["🥾","Swift boots"],
+lantern:["🏮","Glow lantern"],
+campfire:["🔥","Campfire"],
+build_table:["🛠️","Build Table"],
+workbench:["🛠️","Workbench"],
+wall:["🧱","Wall"],platform:["🪵","Platform"],
+healing_potion:["🧪","Healing tonic"],
+storm_bow:["🏹","Storm bow"],
+wind_totem:["🌪️","Wind totem"],
+void_blink:["🌀","Void blink"]
 };
 
 const recipes=[
-["plank","Planks",{wood:1},4,"basic"],
+["plank","Planks",{wood:2},2,"basic"],
 ["rope","Rope",{fiber:3},2,"basic"],
-["wood_sword","Wooden sword",{plank:2,sticks:1},1,"basic"],
-["wood_pick","Wooden pickaxe",{plank:3,sticks:2},1,"basic"],
-["wood_shovel","Wooden shovel",{plank:1,sticks:2},1,"basic"],
-["wood_hoe","Wooden hoe",{plank:2,sticks:2},1,"basic"],
-["wood_axe","Wooden axe",{plank:3,sticks:2},1,"basic"],
-["stone_pick","Stone pickaxe",{wood:2,stone:8},1,"basic"],
+["wood_pick","Wood pickaxe",{wood:5,plank:3},1,"basic"],
+["stone_pick","Stone pickaxe",{wood:3,stone:8},1,"basic"],
 ["copper_ingot","Copper ingot",{copper_ore:2},1,"table"],
 ["iron_ingot","Iron ingot",{iron_ore:2},1,"table"],
 ["copper_sword","Copper sword",{copper_ingot:4,wood:2},1,"table"],
@@ -265,7 +253,7 @@ const recipes=[
 const tileColors={
 1:"#58a65c",2:"#936744",3:"#8794a5",
 4:"#d17a42",5:"#343b4d",6:"#b48a57",
-7:"#6b8fb5",8:"#80512f",9:"#b98550"
+7:"#6b8fb5",8:"#80512f"
 };
 
 function resize(){
@@ -393,7 +381,7 @@ document.querySelector("#miniCraftStatus").textContent=
 ready?"Build Table ready! Click the output to collect it.":"Put 1 wood in each of the 4 squares (4 wood total).";
 
 document.querySelector("#craftStatus").textContent=
-hasBuildTableNearby()?"Build Table nearby: advanced recipes unlocked. Make sticks in its 3×3 grid by stacking 2 planks vertically.":"Basic recipes only. Make sticks at a Build Table by stacking 2 planks vertically.";
+hasBuildTableNearby()?"Build Table nearby: advanced recipes unlocked.":"Basic recipes only. Place a Build Table and stand nearby to unlock advanced recipes.";
 
 document.querySelector("#recipes").innerHTML=
 recipes.map(([id,name,cost,n,level])=>{
@@ -404,6 +392,8 @@ return `<div class="line"><span>${itemIcon(id)} ${name}<br><small class="muted">
 }).join("");
 
 document.querySelector("#tableInventoryGrid").innerHTML=inventorySlots.map((stack,i)=>slotHTML("inventory",i,stack)).join("");
+document.querySelector("#tableHotbarGrid").innerHTML=hotbar.map((stack,i)=>slotHTML("hotbar",i,stack,String(i+1))).join("");
+
 document.querySelector("#tableCraftGrid").innerHTML=tableCraftSlots.map((stack,i)=>slotHTML("tableCraft",i,stack)).join("");
 const tableRecipe=getTableCraftRecipe();
 const tableOutput=document.querySelector("#tableCraftOutput");
@@ -419,7 +409,6 @@ if(heldStack){
 held.style.display="block";
 held.textContent=`Holding ${itemName(heldStack.item)} ×${heldStack.count} — click a slot to place`;
 }else held.style.display="none";
-saveAccountState();
 }
 
 function getSlots(area){
@@ -540,35 +529,41 @@ targetSlots[Number(toIndex)]=source;
 }
 
 function getTableCraftRecipe(){
-// Sticks require two planks in vertically adjacent crafting slots.
-for(let col=0;col<3;col++){
-  for(let row=0;row<2;row++){
-    const a=tableCraftSlots[row*3+col],b=tableCraftSlots[(row+1)*3+col];
-    if(a?.item==="plank"&&a.count>0&&b?.item==="plank"&&b.count>0) return ["sticks","Sticks",{plank:2},4,"table","vertical-sticks"];
-  }
-}
 const available={};
 for(const stack of tableCraftSlots){if(stack)available[stack.item]=(available[stack.item]||0)+stack.count;}
 return recipes.find(([id,name,cost,n,level])=>level==="table"&&Object.entries(cost).every(([item,amount])=>(available[item]||0)>=amount))||null;
 }
+
 function collectTableCraft(){
-const recipe=getTableCraftRecipe();if(!recipe)return;
+const recipe=getTableCraftRecipe();
+if(!recipe)return;
+
 const [id,name,cost,amount]=recipe;
+
 for(const [item,needed] of Object.entries(cost)){
 let left=needed;
 for(let i=0;i<tableCraftSlots.length&&left>0;i++){
-const stack=tableCraftSlots[i];if(stack?.item!==item)continue;
-const take=Math.min(left,stack.count);stack.count-=take;left-=take;
+const stack=tableCraftSlots[i];
+if(stack?.item!==item)continue;
+const take=Math.min(left,stack.count);
+stack.count-=take;
+left-=take;
 if(stack.count<=0)tableCraftSlots[i]=null;
-}}
-addItem(id,amount);notify("Crafted "+name);renderUI();
+}
+}
+
+addItem(id,amount);
+notify("Crafted "+name);
+renderUI();
 }
 
 function collectBuildTable(){
 const ready=craftSlots.every(s=>s?.item==="wood"&&s.count>=1);
 if(!ready)return;
+
 for(const s of craftSlots)s.count-=1;
 for(let i=0;i<craftSlots.length;i++)if(craftSlots[i].count<=0)craftSlots[i]=null;
+
 addItem("build_table",1);
 notify("Crafted a Build Table!");
 renderUI();
@@ -577,10 +572,12 @@ renderUI();
 function craftItem(id){
 const r=recipes.find(r=>r[0]===id);
 if(!r||!hasItems(r[2]))return;
+
 if(r[4]==="table"&&!hasBuildTableNearby()){
 notify("You need to be near a placed Build Table");
 return;
 }
+
 removeItems(r[2]);
 addItem(id,r[3]);
 notify("Crafted "+itemName(id));
@@ -588,7 +585,6 @@ notify("Crafted "+itemName(id));
 
 window.craftItem=craftItem;
 
-/* UPDATED: right-click stack splitting and one-item placement */
 function setupSlotEvents(container){
   container.addEventListener("click",e=>{
     const slot=e.target.closest("[data-area]");
@@ -748,9 +744,10 @@ setupSlotEvents(document.querySelector("#gear"));
 setupSlotEvents(document.querySelector("#craftGrid"));
 setupSlotEvents(document.querySelector("#tableCraftGrid"));
 setupSlotEvents(document.querySelector("#tableInventoryGrid"));
+setupSlotEvents(document.querySelector("#tableHotbarGrid"));
+
 document.querySelector("#tableCraftOutput").onclick=collectTableCraft;
 document.querySelector("#closeTableCraft").onclick=()=>document.querySelector("#tableCraft").style.display="none";
-
 document.querySelector("#craftOutput").onclick=collectBuildTable;
 
 document.querySelector("#hotbar").addEventListener("click",e=>{
@@ -765,12 +762,14 @@ function toggle(which){
 if(which==="inv"){
 inventoryOpen=!inventoryOpen;
 document.querySelector("#inventory").style.display=inventoryOpen?"block":"none";
+
 if(!inventoryOpen&&heldStack){
 addItem(heldStack.item,heldStack.count);
 heldStack=null;
 renderUI();
 }
 }
+
 if(which==="craft"){
 craftOpen=!craftOpen;
 document.querySelector("#craft").style.display=craftOpen?"block":"none";
@@ -781,48 +780,14 @@ document.querySelector("#invBtn").onclick=()=>toggle("inv");
 document.querySelector("#craftBtn").onclick=()=>toggle("craft");
 document.querySelector("#mapBtn").onclick=()=>showMap=!showMap;
 
-async function accountAction(mode){
-const username=document.querySelector("#accountName").value.trim();
-const password=document.querySelector("#accountPassword").value;
-const error=document.querySelector("#accountError");error.textContent="";
-try{
-  const response=await fetch(`/api/${mode}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username,password})});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||"Could not sign in.");
-  authToken=data.token;accountState=data.state||{};
-  localStorage.setItem("forgebuild_token",authToken);
-  localStorage.setItem("forgebuild_username",data.username);
-  appearance={...appearance,...(accountState.look||{})};
-  document.querySelector("#login").style.display="none";
-  document.querySelector("#customize").style.display="grid";
-  document.querySelector("#shirtColor").value=appearance.shirt;
-  document.querySelector("#pantsColor").value=appearance.pants;
-  document.querySelector("#skinColor").value=appearance.skin;
-  document.querySelector("#hairColor").value=appearance.hair;
-  drawPreview();
-}catch(err){error.textContent=err.message;}
-}
-document.querySelector("#accountName").value=localStorage.getItem("forgebuild_username")||"";
-document.querySelector("#loginButton").onclick=()=>accountAction("login");
-document.querySelector("#registerButton").onclick=()=>accountAction("register");
-for(const id of ["shirtColor","pantsColor","skinColor","hairColor"])document.querySelector("#"+id).addEventListener("change",()=>{appearance[id.replace("Color","")]=document.querySelector("#"+id).value;drawPreview();});
-function drawPreview(){
- const c=document.querySelector("#characterPreview"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.fillStyle="#0b1422";g.fillRect(0,0,c.width,c.height);
- g.fillStyle=appearance.hair;g.fillRect(34,18,32,9);g.fillRect(31,24,7,16);
- g.fillStyle=appearance.skin;g.fillRect(35,26,30,25);g.fillStyle="#182236";g.fillRect(42,36,4,4);g.fillRect(55,36,4,4);
- g.fillStyle=appearance.shirt;g.fillRect(28,52,44,34);g.fillRect(20,55,10,27);g.fillRect(70,55,10,27);
- g.fillStyle=appearance.pants;g.fillRect(31,86,17,30);g.fillRect(52,86,17,30);g.fillStyle="#49301f";g.fillRect(29,115,21,7);g.fillRect(51,115,21,7);
-}
-function enterWorld(){
- appearance={shirt:document.querySelector("#shirtColor").value,pants:document.querySelector("#pantsColor").value,skin:document.querySelector("#skinColor").value,hair:document.querySelector("#hairColor").value};
- socket.auth={token:authToken};
- const begin=()=>{document.querySelector("#customize").style.display="none";socket.emit("join",{token:authToken,look:appearance});};
- if(socket.connected){begin();}else{socket.once("connect",begin);socket.connect();}
-}
-document.querySelector("#enterWorld").onclick=enterWorld;
-socket.on("connect",()=>{if(authToken)notify("Connected to Forgebuild server");});
+document.querySelector("#join").onclick=()=>{
+const name=document.querySelector("#name").value.trim()||"Wanderer";
+socket.emit("join",name);
+document.querySelector("#login").style.display="none";
+};
+
+socket.on("connect",()=>notify("Connected to Forgebuild server"));
 socket.on("connect_error",()=>notify("Could not connect to the server"));
-socket.on("auth:error",message=>{notify(message);document.querySelector("#login").style.display="grid";document.querySelector("#customize").style.display="none";});
 
 socket.on("init",d=>{
 myId=d.id;
@@ -832,32 +797,47 @@ drops=d.drops||[];
 structures=d.structures||{};
 trees=d.trees||[];
 me=players[myId];
-if(!me){notify("Player data was not received");return;}
-accountState=d.savedState||accountState||{};
-if(Array.isArray(accountState.inventorySlots))inventorySlots=Array.from({length:27},(_,i)=>accountState.inventorySlots[i]||null);
-if(Array.isArray(accountState.hotbar))hotbar=Array.from({length:8},(_,i)=>accountState.hotbar[i]||null);
-if(accountState.gear)gear={...gear,...accountState.gear};
-if(accountState.look){appearance={...appearance,...accountState.look};me.look=appearance;}else me.look=appearance;
-me.look=appearance;
+
+if(!me){
+notify("Player data was not received");
+return;
+}
 
 me.vx=me.vx||0;
 me.vy=me.vy||0;
 me.onGround=false;
 
-me.vx=0;me.vy=0;me.onGround=false;
+const spawnX=Math.max(1,Math.min(world[0]?.length-2||1,Math.floor((me.x||TILE*5)/TILE)));
+let groundY=-1;
+
+for(let y=1;y<world.length;y++){
+if(world[y]?.[spawnX]&&!world[y-1]?.[spawnX]){
+groundY=y;
+break;
+}
+}
+
+if(groundY>0){
+me.x=spawnX*TILE+4;
+me.y=groundY*TILE-PLAYER_H;
+me.vx=0;
+me.vy=0;
+me.onGround=true;
+socket.emit("move",{x:me.x,y:me.y,vx:0,vy:0,facing});
+}
+
 renderUI();
-socket.emit("move",{x:me.x,y:me.y,vx:0,vy:0,facing,look:appearance});
 notify("Welcome to Forgebuild. Your adventure starts with nothing.");
 });
 
 socket.on("playerJoin",p=>players[p.id]=p);
+
 socket.on("playerMove",p=>{
 if(!p||p.id===myId)return;
-const old=players[p.id];
-players[p.id]={...p,x:old?.x??p.x,y:old?.y??p.y};
-remoteTargets[p.id]={x:p.x,y:p.y};
+players[p.id]=p;
 });
-socket.on("playerLeave",id=>{delete players[id];delete remoteTargets[id];});
+
+socket.on("playerLeave",id=>delete players[id]);
 
 socket.on("tileUpdate",d=>{
 if(world[d.y]&&d.x>=0&&d.x<world[d.y].length)world[d.y][d.x]=d.tile;
@@ -865,11 +845,14 @@ if(d.drop)drops.push(d.drop);
 });
 
 socket.on("treeRemove",id=>trees=trees.filter(t=>t.id!==id));
-socket.on("treeGrow",tree=>{if(tree&&!trees.some(t=>t.id===tree.id))trees.push(tree);});
+socket.on("treeGrow",tree=>{
+if(tree&&!trees.some(t=>t.id===tree.id))trees.push(tree);
+});
 
 socket.on("newDrop",drop=>drops.push(drop));
 socket.on("dropRemove",id=>drops=drops.filter(d=>d.id!==id));
 socket.on("picked",d=>addItem(d.item,d.amount||1));
+
 socket.on("structureUpdate",d=>{
 structures[d.key]=d.value;
 renderUI();
@@ -879,14 +862,21 @@ addEventListener("keydown",e=>{
 const k=e.key.toLowerCase();
 const typing=e.target&&["INPUT","TEXTAREA"].includes(e.target.tagName);
 if(typing)return;
+
 keys[k]=true;
+
 if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+
 if(k==="e"&&!e.repeat)toggle("inv");
 if(k==="c"&&!e.repeat)toggle("craft");
 if(k==="m"&&!e.repeat)showMap=!showMap;
-if("12345678".includes(k)){selected=Number(k)-1;renderUI();}
+if("12345678".includes(k)){
+selected=Number(k)-1;
+renderUI();
+}
 if(k==="g"&&!e.repeat)useGrapple();
 });
+
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 addEventListener("blur",()=>keys={});
 
@@ -900,7 +890,11 @@ if(!me)return;
 if(e.button===0)mineOrUse();
 if(e.button===2)placeTile();
 });
-addEventListener("mouseup",e=>{if(e.button===0)stopMining();});
+
+addEventListener("mouseup",e=>{
+if(e.button===0)stopMining();
+});
+
 addEventListener("blur",stopMining);
 canvas.addEventListener("mouseleave",stopMining);
 
@@ -939,7 +933,10 @@ function solidAt(tx,ty){
 if(tx<0||tx>=W||ty<0)return false;
 if(ty>=H)return true;
 if(world[ty]?.[tx])return true;
-return Object.values(structures).some(s=>s.kind==="build_table"&&s.x===tx&&s.y===ty);
+
+return Object.values(structures).some(s=>
+s.kind==="build_table"&&s.x===tx&&s.y===ty
+);
 }
 
 function treeAt(wx,wy){
@@ -948,69 +945,95 @@ const left=tree.x*TILE-12;
 const right=tree.x*TILE+TILE+12;
 const top=(tree.y-tree.height)*TILE-12;
 const bottom=tree.y*TILE+8;
+
 if(wx>=left&&wx<=right&&wy>=top&&wy<=bottom)return tree;
 }
+
 return null;
 }
 
 function getBlockBreakTime(tile){
-const base=({1:0.35,2:0.55,3:1.45,4:1.8,8:1.05,9:0.8})[tile]??0.7;
-const tool=hotbar[selected]?.item;
-let multiplier=1;
-if(tool==="wood_axe"&&(tile===8||tile===9))multiplier=0.28;
-if((tool==="wood_pick"||tool==="stone_pick")&&(tile===3||tile===4||tile===5))multiplier=tool==="stone_pick"?0.28:0.55;
-if(tool==="wood_shovel"&&(tile===1||tile===2))multiplier=0.3;
-if(tool==="wood_hoe"&&tile===2)multiplier=0.45;
-return base*multiplier;
+const times={1:0.22,2:0.38,3:1.25,4:1.7};
+return times[tile]??0.65;
 }
+
 function startMining(target,tile){
-mining={x:target.x,y:target.y,tile,elapsed:0,duration:getBlockBreakTime(tile),sent:false};
+mining={
+x:target.x,
+y:target.y,
+tile,
+elapsed:0,
+duration:getBlockBreakTime(tile),
+sent:false
+};
+
 const bar=document.querySelector("#mineProgress");
 bar.style.display="block";
 updateMiningBar();
 }
+
 function stopMining(){
 mining=null;
 const bar=document.querySelector("#mineProgress");
 if(bar)bar.style.display="none";
 }
+
 function updateMiningBar(){
 const fill=document.querySelector("#mineProgressFill");
-if(fill)fill.style.width=mining?`${Math.min(100,mining.elapsed/mining.duration*100)}%`:"0%";
+
+if(fill){
+fill.style.width=mining?
+`${Math.min(100,mining.elapsed/mining.duration*100)}%`:
+"0%";
 }
+}
+
 function updateMining(dt){
 if(!mining)return;
-const wx=mouse.x+camera.x,wy=mouse.y+camera.y;
+
+const current=world[mining.y]?.[mining.x];
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
 const pointed=tileAt(wx,wy);
-if(pointed.x!==mining.x||Math.hypot(wx-(me.x+12),wy-(me.y+15))>190){stopMining();return;}
-if(mining.treeId){
-  if(!trees.some(t=>t.id===mining.treeId)){stopMining();return;}
-}else if(world[mining.y]?.[mining.x]!==mining.tile){stopMining();return;}
-mining.elapsed+=dt;updateMiningBar();
+
+if(
+current!==mining.tile||
+pointed.x!==mining.x||
+pointed.y!==mining.y||
+Math.hypot(wx-(me.x+12),wy-(me.y+15))>170
+){
+stopMining();
+return;
+}
+
+mining.elapsed+=dt;
+updateMiningBar();
+
 if(mining.elapsed>=mining.duration&&!mining.sent){
 mining.sent=true;
-if(mining.treeId)socket.emit("breakTree",mining.treeId);
-else socket.emit("break",{x:mining.x,y:mining.y});
+socket.emit("break",{x:mining.x,y:mining.y});
 stopMining();
 }
 }
 
 function mineOrUse(){
 if(!me)return;
-const wx=mouse.x+camera.x,wy=mouse.y+camera.y;
+
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
+
 if(Math.hypot(wx-(me.x+12),wy-(me.y+15))>170)return;
 
 const tree=treeAt(wx,wy);
+
 if(tree){
-const axe=hotbar[selected]?.item==="wood_axe";
-mining={treeId:tree.id,x:t.x,y:t.y,tile:"tree",elapsed:0,duration:axe?0.38:1.35,sent:false};
-document.querySelector("#mineProgress").style.display="block";
-updateMiningBar();
+socket.emit("breakTree",tree.id);
 return;
 }
 
 const tile=world[t.y]?.[t.x];
+
 if(tile){
 startMining(t,tile);
 return;
@@ -1021,25 +1044,48 @@ const item=stack?.item;
 
 if(item==="healing_potion"&&stack.count){
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 hp=Math.min(100,hp+35);
 notify("Restored health");
 renderUI();
 }
 
 if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&stack?.count){
-if(world[t.y]?.[t.x]||structures[`${t.x},${t.y}`]){notify("That space is occupied!");return;}
-if(t.x*TILE<me.x+PLAYER_W&& (t.x+1)*TILE>me.x && t.y*TILE<me.y+PLAYER_H && (t.y+1)*TILE>me.y){notify("You cannot place a block inside yourself!");return;}
+if(world[t.y]?.[t.x]||structures[`${t.x},${t.y}`]){
+notify("That space is occupied!");
+return;
+}
+
+if(
+t.x*TILE<me.x+PLAYER_W&&
+(t.x+1)*TILE>me.x&&
+t.y*TILE<me.y+PLAYER_H&&
+(t.y+1)*TILE>me.y
+){
+notify("You cannot place a block inside yourself!");
+return;
+}
+
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 socket.emit("structure",{kind:item,x:t.x,y:t.y});
 renderUI();
 }
 
 if(item==="void_blink"&&stack?.count){
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
-me.x=wx;me.y=wy;me.vx=0;me.vy=0;
+
+me.x=wx;
+me.y=wy;
+me.vx=0;
+me.vy=0;
+
 renderUI();
 notify("Void blink!");
 }
@@ -1047,27 +1093,56 @@ notify("Void blink!");
 
 function placeTile(){
 if(!me)return;
-const wx=mouse.x+camera.x,wy=mouse.y+camera.y;
+
+const wx=mouse.x+camera.x;
+const wy=mouse.y+camera.y;
 const t=tileAt(wx,wy);
 const stack=hotbar[selected];
 const item=stack?.item;
+
 if(Math.hypot(wx-me.x,wy-me.y)>150)return;
 
 if(["campfire","build_table","workbench","lantern","wind_totem"].includes(item)&&stack?.count){
-if(world[t.y]?.[t.x]||structures[`${t.x},${t.y}`]){notify("That space is occupied!");return;}
-if(t.x*TILE<me.x+PLAYER_W&& (t.x+1)*TILE>me.x && t.y*TILE<me.y+PLAYER_H && (t.y+1)*TILE>me.y){notify("You cannot place a block inside yourself!");return;}
+if(world[t.y]?.[t.x]||structures[`${t.x},${t.y}`]){
+notify("That space is occupied!");
+return;
+}
+
+if(
+t.x*TILE<me.x+PLAYER_W&&
+(t.x+1)*TILE>me.x&&
+t.y*TILE<me.y+PLAYER_H&&
+(t.y+1)*TILE>me.y
+){
+notify("You cannot place a block inside yourself!");
+return;
+}
+
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 socket.emit("structure",{kind:item,x:t.x,y:t.y});
 renderUI();
 return;
 }
 
-const map={dirt:2,stone:3,grass:1,wall:6,platform:7,wood:8,plank:9};
+const map={
+dirt:2,
+stone:3,
+grass:1,
+wall:6,
+platform:7,
+wood:8
+};
+
 const tile=map[item];
+
 if(tile&&stack?.count>0){
 stack.count--;
+
 if(stack.count<=0)hotbar[selected]=null;
+
 socket.emit("place",{...t,tile});
 renderUI();
 }
@@ -1075,48 +1150,83 @@ renderUI();
 
 function useGrapple(){
 if(!me)return;
+
 if(countItem("grappling_hook")){
-grapple={x:mouse.x+camera.x,y:mouse.y+camera.y};
+grapple={
+x:mouse.x+camera.x,
+y:mouse.y+camera.y
+};
 notify("Grapple engaged");
-}else notify("Craft a grappling hook first");
+}else{
+notify("Craft a grappling hook first");
+}
 }
 
 function movePlayer(dx,dy){
 const stepSize=8;
-const steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/stepSize));
-const sx=dx/steps,sy=dy/steps;
+const steps=Math.max(
+1,
+Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))/stepSize)
+);
+
+const sx=dx/steps;
+const sy=dy/steps;
 
 for(let i=0;i<steps;i++){
 const nextX=me.x+sx;
+
 if(sx>0){
 const right=Math.floor((nextX+PLAYER_W-1)/TILE);
 const top=Math.floor((me.y+2)/TILE);
 const bottom=Math.floor((me.y+PLAYER_H-2)/TILE);
-if(solidAt(right,top)||solidAt(right,bottom)){me.x=right*TILE-PLAYER_W;me.vx=0;}
-else me.x=nextX;
+
+if(solidAt(right,top)||solidAt(right,bottom)){
+me.x=right*TILE-PLAYER_W;
+me.vx=0;
+}else{
+me.x=nextX;
+}
 }else if(sx<0){
 const left=Math.floor(nextX/TILE);
 const top=Math.floor((me.y+2)/TILE);
 const bottom=Math.floor((me.y+PLAYER_H-2)/TILE);
-if(solidAt(left,top)||solidAt(left,bottom)){me.x=(left+1)*TILE;me.vx=0;}
-else me.x=nextX;
+
+if(solidAt(left,top)||solidAt(left,bottom)){
+me.x=(left+1)*TILE;
+me.vx=0;
+}else{
+me.x=nextX;
+}
 }
 
 const nextY=me.y+sy;
+
 if(sy>0){
 const bottom=Math.floor((nextY+PLAYER_H-1)/TILE);
 const left=Math.floor((me.x+2)/TILE);
 const right=Math.floor((me.x+PLAYER_W-2)/TILE);
-if(solidAt(left,bottom)||solidAt(right,bottom)){me.y=bottom*TILE-PLAYER_H;me.vy=0;me.onGround=true;}
-else me.y=nextY;
+
+if(solidAt(left,bottom)||solidAt(right,bottom)){
+me.y=bottom*TILE-PLAYER_H;
+me.vy=0;
+me.onGround=true;
+}else{
+me.y=nextY;
+}
 }else if(sy<0){
 const top=Math.floor(nextY/TILE);
 const left=Math.floor((me.x+2)/TILE);
 const right=Math.floor((me.x+PLAYER_W-2)/TILE);
-if(solidAt(left,top)||solidAt(right,top)){me.y=(top+1)*TILE;me.vy=0;}
-else me.y=nextY;
+
+if(solidAt(left,top)||solidAt(right,top)){
+me.y=(top+1)*TILE;
+me.vy=0;
+}else{
+me.y=nextY;
 }
 }
+}
+
 me.x=Math.max(0,Math.min(W*TILE-PLAYER_W,me.x));
 me.y=Math.max(0,Math.min(H*TILE-PLAYER_H,me.y));
 }
@@ -1130,9 +1240,11 @@ ctx.fillStyle="#79502f";
 ctx.fillRect(x+11,ground-trunkHeight,10,trunkHeight);
 
 const leafTop=ground-trunkHeight-32;
+
 ctx.fillStyle="#246b32";
 ctx.fillRect(x-32,leafTop+16,96,48);
 ctx.fillRect(x-16,leafTop,64,80);
+
 ctx.fillStyle="#398c42";
 ctx.fillRect(x-16,leafTop,32,16);
 ctx.fillRect(x+16,leafTop+16,32,16);
@@ -1141,40 +1253,53 @@ ctx.fillRect(x+48,leafTop+32,16,16);
 }
 
 function drawBuildTable(px,py){
-  // A solid, pixel-art checkerboard block made from alternating brown squares.
-  ctx.fillStyle="#2b1b12";
-  ctx.fillRect(px,py,TILE,TILE);
-  const colors=["#8b5a32","#4b2e1b"];
-  const cell=8;
-  for(let row=0;row<4;row++){
-    for(let col=0;col<4;col++){
-      ctx.fillStyle=colors[(row+col)%2];
-      ctx.fillRect(px+1+col*cell,py+1+row*cell,cell-1,cell-1);
-    }
-  }
-  ctx.fillStyle="#c18a50";
-  ctx.fillRect(px+2,py+2,12,2);
-  ctx.fillStyle="#21150f";
-  ctx.fillRect(px+1,py+TILE-3,TILE-2,2);
-  ctx.strokeStyle="#24170f";
-  ctx.lineWidth=2;
-  ctx.strokeRect(px+1,py+1,TILE-2,TILE-2);
+ctx.fillStyle="#2b1b12";
+ctx.fillRect(px,py,TILE,TILE);
+
+const colors=["#8b5a32","#4b2e1b"];
+const cell=8;
+
+for(let row=0;row<4;row++){
+for(let col=0;col<4;col++){
+ctx.fillStyle=colors[(row+col)%2];
+ctx.fillRect(
+px+1+col*cell,
+py+1+row*cell,
+cell-1,
+cell-1
+);
+}
+}
+
+ctx.fillStyle="#c18a50";
+ctx.fillRect(px+2,py+2,12,2);
+
+ctx.fillStyle="#21150f";
+ctx.fillRect(px+1,py+TILE-3,TILE-2,2);
+
+ctx.strokeStyle="#24170f";
+ctx.lineWidth=2;
+ctx.strokeRect(px+1,py+1,TILE-2,TILE-2);
 }
 
 function draw(){
-const w=innerWidth,h=innerHeight;
-if(!me){requestAnimationFrame(draw);return;}
+const w=innerWidth;
+const h=innerHeight;
 
-const targetCameraX=Math.max(0,Math.min(W*TILE-w,me.x-w/2));
-const targetCameraY=Math.max(0,Math.min(H*TILE-h,me.y-h/2));
-// Ease the camera toward the player and snap to whole pixels to prevent sub-pixel shimmer.
-camera.x=Math.round(camera.x+(targetCameraX-camera.x)*0.18);
-camera.y=Math.round(camera.y+(targetCameraY-camera.y)*0.18);
+if(!me){
+requestAnimationFrame(draw);
+return;
+}
+
+camera.x=Math.max(0,Math.min(W*TILE-w,me.x-w/2));
+camera.y=Math.max(0,Math.min(H*TILE-h,me.y-h/2));
+
 ctx.clearRect(0,0,w,h);
 
 const sky=ctx.createLinearGradient(0,0,0,h);
 sky.addColorStop(0,"#78c8e5");
 sky.addColorStop(1,"#d9eff0");
+
 ctx.fillStyle=sky;
 ctx.fillRect(0,0,w,h);
 
@@ -1186,40 +1311,78 @@ const ey=Math.min(H,sy+Math.ceil(h/TILE)+2);
 for(let y=sy;y<ey;y++){
 for(let x=sx;x<ex;x++){
 const t=world[y]?.[x];
+
 if(!t)continue;
-const px=x*TILE-camera.x,py=y*TILE-camera.y;
+
+const px=x*TILE-camera.x;
+const py=y*TILE-camera.y;
+
 ctx.fillStyle=tileColors[t]||"#777";
 ctx.fillRect(px,py,TILE,TILE);
+
 ctx.strokeStyle="#0002";
 ctx.strokeRect(px,py,TILE,TILE);
-if(t===4){ctx.fillStyle="#ffb36b";ctx.fillRect(px+10,py+10,10,10);}
-if(t===8){ctx.fillStyle="#a87543";ctx.fillRect(px+5,py+4,22,24);ctx.fillStyle="#684126";ctx.fillRect(px+10,py+4,3,24);ctx.fillRect(px+22,py+4,2,24);}
-if(t===9){ctx.fillStyle="#d19a5d";ctx.fillRect(px+2,py+3,28,7);ctx.fillRect(px+2,py+13,28,7);ctx.fillRect(px+2,py+23,28,7);ctx.strokeStyle="#704321";ctx.strokeRect(px+2,py+3,28,27);}
+
+if(t===4){
+ctx.fillStyle="#ffb36b";
+ctx.fillRect(px+10,py+10,10,10);
+}
 }
 }
 
 for(const tree of trees){
-if(tree.x<sx-2||tree.x>ex+2||tree.y<sy-8||tree.y>ey+2)continue;
+if(
+tree.x<sx-2||
+tree.x>ex+2||
+tree.y<sy-8||
+tree.y>ey+2
+)continue;
+
 drawTree(tree);
 }
 
 for(const [key,s] of Object.entries(structures)){
 const [x,y]=key.split(",").map(Number);
+
 if(x<sx-2||x>ex||y<sy-2||y>ey)continue;
+
 if(s.kind==="build_table"){
-  drawBuildTable(x*TILE-camera.x,y*TILE-camera.y);
+drawBuildTable(
+x*TILE-camera.x,
+y*TILE-camera.y
+);
 }else{
-  ctx.font="24px sans-serif";
-  ctx.fillText(({campfire:"🔥",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",x*TILE-camera.x,y*TILE-camera.y+25);
+ctx.font="24px sans-serif";
+ctx.fillText(
+({campfire:"🔥",workbench:"🛠️",lantern:"🏮",wind_totem:"🌪️"})[s.kind]||"📦",
+x*TILE-camera.x,
+y*TILE-camera.y+25
+);
 }
 }
 
 for(const d of drops){
-if(d.item==="build_table"){drawBuildTable(d.x-camera.x-10,d.y-camera.y-10);}
-else{ctx.font="17px sans-serif";ctx.fillText(itemIcon(d.item),d.x-camera.x,d.y-camera.y);}
+if(d.item==="build_table"){
+drawBuildTable(
+d.x-camera.x-10,
+d.y-camera.y-10
+);
+}else{
+ctx.font="17px sans-serif";
+ctx.fillText(
+itemIcon(d.item),
+d.x-camera.x,
+d.y-camera.y
+);
+}
+
 if(d.amount>1){
 ctx.font="10px system-ui";
-ctx.fillText(String(d.amount),d.x-camera.x+10,d.y-camera.y+10);
+ctx.fillText(
+String(d.amount),
+d.x-camera.x+10,
+d.y-camera.y+10
+);
 }
 }
 
@@ -1227,27 +1390,34 @@ if(grapple){
 ctx.strokeStyle="#f5e6a8";
 ctx.lineWidth=3;
 ctx.beginPath();
-ctx.moveTo(me.x-camera.x+12,me.y-camera.y+12);
-ctx.lineTo(grapple.x-camera.x,grapple.y-camera.y);
+ctx.moveTo(
+me.x-camera.x+12,
+me.y-camera.y+12
+);
+ctx.lineTo(
+grapple.x-camera.x,
+grapple.y-camera.y
+);
 ctx.stroke();
 }
 
 for(const p of Object.values(players)){
 if(!p)continue;
-const px=Math.round(p.x-camera.x),py=Math.round(p.y-camera.y);
-const look=p.look||{};
-const shirt=look.shirt||"#3b82f6",pants=look.pants||"#34445f",skin=look.skin||"#d9a078",hair=look.hair||"#49301f";
-// Small pixel-human sprite: hair/head, shirt/arms, trousers and boots.
-ctx.fillStyle=hair;ctx.fillRect(px+4,py,16,7);ctx.fillRect(px+3,py+4,3,8);
-ctx.fillStyle=skin;ctx.fillRect(px+4,py+6,16,10);
-ctx.fillStyle="#172033";ctx.fillRect(px+8,py+10,2,2);ctx.fillRect(px+15,py+10,2,2);
-ctx.fillStyle=shirt;ctx.fillRect(px+2,py+16,20,9);ctx.fillRect(px,py+17,4,9);ctx.fillRect(px+20,py+17,4,9);
-ctx.fillStyle=pants;ctx.fillRect(px+4,py+25,7,4);ctx.fillRect(px+13,py+25,7,4);
-ctx.fillStyle="#30251e";ctx.fillRect(px+3,py+28,8,2);ctx.fillRect(px+13,py+28,8,2);
-const isLocal=p.id===myId;
-const held=isLocal?hotbar[selected]?.item:null;
-if(held){ctx.font="15px sans-serif";ctx.textAlign="center";ctx.fillText(items[held]?.[0]||"📦",px+(facing>0?27:-3),py+22);}
-ctx.fillStyle="#102033";ctx.font="12px system-ui";ctx.textAlign="center";ctx.fillText(p.name||"Explorer",px+12,py-7);
+
+const px=p.x-camera.x;
+const py=p.y-camera.y;
+
+ctx.fillStyle=p.color||"#e9a";
+ctx.fillRect(px,py,PLAYER_W,PLAYER_H);
+
+ctx.fillStyle="#172033";
+ctx.fillRect(px+5,py+7,4,4);
+ctx.fillRect(px+15,py+7,4,4);
+
+ctx.fillStyle="#102033";
+ctx.font="12px system-ui";
+ctx.textAlign="center";
+ctx.fillText(p.name||"Explorer",px+12,py-7);
 }
 
 if(gliding){
@@ -1262,60 +1432,91 @@ ctx.fill();
 if(showMap){
 ctx.fillStyle="#101827dd";
 ctx.fillRect(20,80,Math.min(420,w-40),190);
+
 ctx.fillStyle="#d9efff";
 ctx.font="14px system-ui";
 ctx.textAlign="left";
 ctx.fillText("WORLD MAP — your position",32,102);
+
 const mw=Math.min(390,w-64);
+
 ctx.fillStyle="#567";
 ctx.fillRect(32,115,mw,130);
+
 ctx.fillStyle="#f9d66b";
-ctx.fillRect(32+me.x/(W*TILE)*mw-3,115+me.y/(H*TILE)*130-3,7,7);
+ctx.fillRect(
+32+me.x/(W*TILE)*mw-3,
+115+me.y/(H*TILE)*130-3,
+7,
+7
+);
 }
 
 requestAnimationFrame(draw);
 }
 
 function physics(ts){
-if(!me){requestAnimationFrame(physics);return;}
+if(!me){
+requestAnimationFrame(physics);
+return;
+}
+
 const dt=Math.min(.035,(ts-last)/1000||.016);
 last=ts;
+
 updateMining(dt);
-for(const [id,target] of Object.entries(remoteTargets)){
- const p=players[id];if(!p)continue;
- const blend=Math.min(1,dt*13);p.x+=(target.x-p.x)*blend;p.y+=(target.y-p.y)*blend;
-}
 
 const left=!!(keys.a||keys.arrowleft);
 const right=!!(keys.d||keys.arrowright);
 const jump=!!(keys[" "]||keys.w||keys.arrowup);
+
 me.vx=(Number(right)-Number(left))*220;
+
 if(left)facing=-1;
 if(right)facing=1;
 
-if(jump&&me.onGround){me.vy=-375;me.onGround=false;}
+if(jump&&me.onGround){
+me.vy=-375;
+me.onGround=false;
+}
+
 gliding=!!(keys.shift&&countItem("glider")>0);
 
 if(grapple){
-const dx=grapple.x-(me.x+12),dy=grapple.y-(me.y+12);
+const dx=grapple.x-(me.x+12);
+const dy=grapple.y-(me.y+12);
 const dist=Math.hypot(dx,dy);
+
 me.vx+=dx/(dist||1)*500*dt;
 me.vy+=dy/(dist||1)*500*dt;
+
 if(dist<30)grapple=null;
 }
 
 me.vy+=(gliding?450:1100)*dt;
+
 if(gliding)me.vy=Math.min(me.vy,110);
+
 me.vy=Math.min(me.vy,750);
 me.onGround=false;
+
 movePlayer(me.vx*dt,me.vy*dt);
 
 for(const d of drops){
-if(Math.hypot(d.x-(me.x+12),d.y-(me.y+15))<35)socket.emit("dropPickup",d.id);
+if(Math.hypot(d.x-(me.x+12),d.y-(me.y+15))<35){
+socket.emit("dropPickup",d.id);
+}
 }
 
 if(ts-lastNetwork>80){
-socket.emit("move",{x:me.x,y:me.y,vx:me.vx,vy:me.vy,facing,look:appearance});
+socket.emit("move",{
+x:me.x,
+y:me.y,
+vx:me.vx,
+vy:me.vy,
+facing
+});
+
 lastNetwork=ts;
 }
 
@@ -1325,12 +1526,6 @@ document.querySelector("#statText").textContent=
 requestAnimationFrame(physics);
 }
 
-function saveAccountState(){
- if(!me||!authToken||!socket.connected)return;
- socket.emit("account:save",{inventorySlots,hotbar,gear,look:appearance,x:me.x,y:me.y});
-}
-setInterval(saveAccountState,5000);
-addEventListener("pagehide",saveAccountState);
 renderUI();
 requestAnimationFrame(draw);
 requestAnimationFrame(physics);
