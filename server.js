@@ -1,5 +1,8 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
+const fs = require("fs");
+const crypto = require("crypto");
 const { Server } = require("socket.io");
 
 const app = express();
@@ -12,6 +15,97 @@ const W = 180;
 const H = 90;
 const TILE = 32;
 const TREE_REGROW_TIME = 60000;
+
+// --------------------------------------------------
+// ACCOUNT STORAGE
+// Render: set DATA_DIR=/var/data and attach a disk.
+// Local testing: saves go into the "data" folder.
+// --------------------------------------------------
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DATABASE_FILE = path.join(DATA_DIR, "accounts.json");
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+let accounts = {};
+
+try {
+  if (fs.existsSync(DATABASE_FILE)) {
+    accounts = JSON.parse(fs.readFileSync(DATABASE_FILE, "utf8"));
+  }
+} catch (error) {
+  console.error("Could not load account database:", error);
+  accounts = {};
+}
+
+function saveDatabase() {
+  const temporaryFile = DATABASE_FILE + ".tmp";
+  fs.writeFileSync(temporaryFile, JSON.stringify(accounts, null, 2));
+  fs.renameSync(temporaryFile, DATABASE_FILE);
+}
+
+function normalizeUsername(name) {
+  return String(name || "").trim().toLowerCase();
+}
+
+function validUsername(name) {
+  return /^[a-zA-Z0-9_]{3,16}$/.test(name);
+}
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString("hex");
+}
+
+function safeCharacter(character) {
+  if (!character || typeof character !== "object") {
+    return {
+      skin: "#f1c27d",
+      shirt: "#3977c3",
+      pants: "#35445c",
+      hair: "#493323"
+    };
+  }
+
+  const allowedColors = [
+    "#f1c27d", "#e0ac69", "#8d5524", "#ffdbac",
+    "#3977c3", "#d94c4c", "#55a66b", "#a66bd9",
+    "#35445c", "#252525", "#493323", "#d6b36a",
+    "#ffffff", "#111111"
+  ];
+
+  const pick = (value, fallback) =>
+    allowedColors.includes(value) ? value : fallback;
+
+  return {
+    skin: pick(character.skin, "#f1c27d"),
+    shirt: pick(character.shirt, "#3977c3"),
+    pants: pick(character.pants, "#35445c"),
+    hair: pick(character.hair, "#493323")
+  };
+}
+
+function cleanSlots(slots, maxSlots) {
+  if (!Array.isArray(slots)) return [];
+
+  return slots.slice(0, maxSlots).map(slot => {
+    if (!slot || typeof slot !== "object") return null;
+
+    const item = String(slot.item || "");
+    const count = Math.floor(Number(slot.count));
+
+    if (!/^[a-zA-Z0-9_]{1,32}$/.test(item)) return null;
+    if (!Number.isFinite(count) || count < 1) return null;
+
+    return {
+      item,
+      count: Math.min(count, 999)
+    };
+  });
+}
+
+// --------------------------------------------------
+// WORLD GENERATION
+// --------------------------------------------------
 
 function generateWorld() {
   return Array.from({ length: H }, (_, y) =>
@@ -63,11 +157,25 @@ function generateTrees() {
 
 generateTrees();
 
+// --------------------------------------------------
+// GAME DATA
+// --------------------------------------------------
+
 const players = {};
 const drops = [];
 const structures = {};
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+function makeDrop(x, y, item, amount) {
+  return {
+    id: `${Date.now()}-${crypto.randomBytes(5).toString("hex")}`,
+    x,
+    y,
+    item,
+    amount
+  };
+}
 
 function scheduleTreeRegrowth(x, y, height) {
   setTimeout(() => {
@@ -80,20 +188,190 @@ function scheduleTreeRegrowth(x, y, height) {
   }, TREE_REGROW_TIME);
 }
 
+// --------------------------------------------------
+// CONNECTIONS
+// --------------------------------------------------
+
 io.on("connection", socket => {
-  socket.on("join", name => {
+
+  // ----------------------------------------------
+  // REGISTER ACCOUNT
+  // ----------------------------------------------
+
+  socket.on("account:register", data => {
+    if (!data) return;
+
+    const username = String(data.username || "").trim();
+    const normalized = normalizeUsername(username);
+    const password = String(data.password || "");
+
+    if (!validUsername(username)) {
+      socket.emit("account:result", {
+        ok: false,
+        message: "Username must be 3–16 letters, numbers, or underscores."
+      });
+      return;
+    }
+
+    if (password.length < 6 || password.length > 128) {
+      socket.emit("account:result", {
+        ok: false,
+        message: "Password must be between 6 and 128 characters."
+      });
+      return;
+    }
+
+    if (accounts[normalized]) {
+      socket.emit("account:result", {
+        ok: false,
+        message: "That username is already taken."
+      });
+      return;
+    }
+
+    const salt = crypto.randomBytes(16).toString("hex");
+
+    accounts[normalized] = {
+      username,
+      salt,
+      passwordHash: hashPassword(password, salt),
+      save: {
+        inventory: [],
+        hotbar: [],
+        selected: 0,
+        character: safeCharacter(null)
+      }
+    };
+
+    saveDatabase();
+
+    socket.data.accountUsername = normalized;
+
+    socket.emit("account:result", {
+      ok: true,
+      message: "Account created!",
+      username,
+      save: accounts[normalized].save
+    });
+  });
+
+  // ----------------------------------------------
+  // LOGIN ACCOUNT
+  // ----------------------------------------------
+
+  socket.on("account:login", data => {
+    if (!data) return;
+
+    const normalized = normalizeUsername(data.username);
+    const password = String(data.password || "");
+    const account = accounts[normalized];
+
+    if (!account || password.length > 128) {
+      socket.emit("account:result", {
+        ok: false,
+        message: "Incorrect username or password."
+      });
+      return;
+    }
+
+    const attemptedHash = hashPassword(password, account.salt);
+
+    const savedHash = Buffer.from(account.passwordHash, "hex");
+    const newHash = Buffer.from(attemptedHash, "hex");
+
+    if (
+      savedHash.length !== newHash.length ||
+      !crypto.timingSafeEqual(savedHash, newHash)
+    ) {
+      socket.emit("account:result", {
+        ok: false,
+        message: "Incorrect username or password."
+      });
+      return;
+    }
+
+    socket.data.accountUsername = normalized;
+
+    socket.emit("account:result", {
+      ok: true,
+      message: "Login successful!",
+      username: account.username,
+      save: account.save || {
+        inventory: [],
+        hotbar: [],
+        selected: 0,
+        character: safeCharacter(null)
+      }
+    });
+  });
+
+  // ----------------------------------------------
+  // SAVE PLAYER INVENTORY AND CHARACTER
+  // ----------------------------------------------
+
+  socket.on("savePlayerData", data => {
+    const username = socket.data.accountUsername;
+    if (!username || !accounts[username] || !data) return;
+
+    accounts[username].save = {
+      inventory: cleanSlots(data.inventory, 40),
+      hotbar: cleanSlots(data.hotbar, 8),
+      selected: clamp(Math.floor(Number(data.selected) || 0), 0, 7),
+      character: safeCharacter(data.character)
+    };
+
+    saveDatabase();
+
+    socket.emit("savePlayerResult", {
+      ok: true,
+      message: "Progress saved."
+    });
+  });
+
+  // ----------------------------------------------
+  // JOIN WORLD
+  // ----------------------------------------------
+
+  socket.on("join", data => {
     if (players[socket.id]) return;
+
+    const accountName = socket.data.accountUsername;
+    const account = accountName ? accounts[accountName] : null;
+
+    const rawName =
+      typeof data === "object" && data !== null
+        ? data.name
+        : data;
+
+    const name = account
+      ? account.username
+      : String(rawName || "Wanderer").trim().slice(0, 16);
+
+    const character =
+      account
+        ? safeCharacter(account.save?.character)
+        : safeCharacter(null);
+
+    const surfaceX = 8 + Math.floor(Math.random() * 8);
+    let surfaceY = 18;
+
+    for (let y = 0; y < H; y++) {
+      if (world[y][surfaceX] !== 0) {
+        surfaceY = y;
+        break;
+      }
+    }
 
     players[socket.id] = {
       id: socket.id,
-      name: String(name || "Wanderer").slice(0, 16),
+      name: name || "Wanderer",
       x: 120 + Math.random() * 100,
-      y: 350,
+      y: surfaceY * TILE - 30,
       vx: 0,
       vy: 0,
-      color: ["#7bdff2", "#f7aef8", "#b2f7a1", "#ffd670"][
-        Math.floor(Math.random() * 4)
-      ]
+      facing: 1,
+      color: character.shirt,
+      character
     };
 
     socket.emit("init", {
@@ -104,11 +382,16 @@ io.on("connection", socket => {
       structures,
       trees,
       W,
-      H
+      H,
+      savedData: account?.save || null
     });
 
     socket.broadcast.emit("playerJoin", players[socket.id]);
   });
+
+  // ----------------------------------------------
+  // PLAYER MOVEMENT
+  // ----------------------------------------------
 
   socket.on("move", p => {
     const me = players[socket.id];
@@ -123,13 +406,31 @@ io.on("connection", socket => {
     io.emit("playerMove", me);
   });
 
+  // ----------------------------------------------
+  // BREAK BLOCKS
+  // Tile 8 = wood
+  // Tile 9 = planks
+  // ----------------------------------------------
+
   socket.on("break", p => {
-    if (!p) return;
+    const me = players[socket.id];
+    if (!me || !p) return;
 
     const x = Math.floor(Number(p.x));
     const y = Math.floor(Number(p.y));
 
-    if (x < 0 || x >= W || y < 0 || y >= H || !world[y][x]) return;
+    if (
+      x < 0 || x >= W ||
+      y < 0 || y >= H ||
+      !world[y][x]
+    ) return;
+
+    const distance = Math.hypot(
+      x * TILE + TILE / 2 - (me.x + 12),
+      y * TILE + TILE / 2 - (me.y + 15)
+    );
+
+    if (distance > 190) return;
 
     const tile = world[y][x];
     if (tile === 5) return;
@@ -142,25 +443,39 @@ io.on("connection", socket => {
       tile === 3 ? "stone" :
       tile === 4 ? "copper_ore" :
       tile === 8 ? "wood" :
+      tile === 9 ? "planks" :
       "stone";
 
-    const drop = {
-      id: `${Date.now()}-${Math.random()}`,
-      x: x * TILE + 12,
-      y: y * TILE + 12,
+    const drop = makeDrop(
+      x * TILE + 12,
+      y * TILE + 12,
       item,
-      amount: 1
-    };
+      1
+    );
 
     drops.push(drop);
-    io.emit("tileUpdate", { x, y, tile: 0, drop });
+
+    io.emit("tileUpdate", {
+      x,
+      y,
+      tile: 0,
+      drop
+    });
   });
+
+  // ----------------------------------------------
+  // CHOP TREES
+  // Trees drop wood AND fiber.
+  // ----------------------------------------------
 
   socket.on("breakTree", id => {
     const me = players[socket.id];
     if (!me) return;
 
-    const index = trees.findIndex(tree => tree.id === Number(id));
+    const index = trees.findIndex(
+      tree => tree.id === Number(id)
+    );
+
     if (index < 0) return;
 
     const tree = trees[index];
@@ -177,21 +492,19 @@ io.on("connection", socket => {
 
     trees.splice(index, 1);
 
-    const woodDrop = {
-      id: `${Date.now()}-${Math.random()}-wood`,
-      x: tree.x * TILE + TILE / 2 - 10,
-      y: tree.y * TILE - 10,
-      item: "wood",
-      amount: 4 + Math.floor(Math.random() * 4)
-    };
+    const woodDrop = makeDrop(
+      tree.x * TILE + TILE / 2,
+      tree.y * TILE - 10,
+      "wood",
+      4 + Math.floor(Math.random() * 4)
+    );
 
-    const fiberDrop = {
-      id: `${Date.now()}-${Math.random()}-fiber`,
-      x: tree.x * TILE + TILE / 2 + 12,
-      y: tree.y * TILE - 10,
-      item: "fiber",
-      amount: 2 + Math.floor(Math.random() * 3)
-    };
+    const fiberDrop = makeDrop(
+      tree.x * TILE + TILE / 2 + 18,
+      tree.y * TILE - 18,
+      "fiber",
+      2 + Math.floor(Math.random() * 3)
+    );
 
     drops.push(woodDrop, fiberDrop);
 
@@ -202,6 +515,11 @@ io.on("connection", socket => {
     scheduleTreeRegrowth(tree.x, tree.y, tree.height);
   });
 
+  // ----------------------------------------------
+  // PLACE BLOCKS
+  // Tile 9 is placeable planks.
+  // ----------------------------------------------
+
   socket.on("place", p => {
     if (!p) return;
 
@@ -210,22 +528,40 @@ io.on("connection", socket => {
     const tile = Number(p.tile);
 
     if (
-      x < 0 || x >= W || y < 0 || y >= H ||
+      x < 0 || x >= W ||
+      y < 0 || y >= H ||
       world[y][x] !== 0 ||
-      ![1, 2, 3, 6, 7, 8].includes(tile)
+      ![1, 2, 3, 6, 7, 8, 9].includes(tile)
     ) return;
 
     if (structures[`${x},${y}`]) return;
 
     world[y][x] = tile;
+
     io.emit("tileUpdate", { x, y, tile });
   });
 
+  // ----------------------------------------------
+  // PICK UP DROPS
+  // ----------------------------------------------
+
   socket.on("dropPickup", id => {
+    const me = players[socket.id];
+    if (!me) return;
+
     const index = drops.findIndex(drop => drop.id === id);
     if (index < 0) return;
 
-    const drop = drops.splice(index, 1)[0];
+    const drop = drops[index];
+
+    const distance = Math.hypot(
+      drop.x - (me.x + 12),
+      drop.y - (me.y + 15)
+    );
+
+    if (distance > 70) return;
+
+    drops.splice(index, 1);
 
     io.emit("dropRemove", id);
 
@@ -234,6 +570,10 @@ io.on("connection", socket => {
       amount: drop.amount || 1
     });
   });
+
+  // ----------------------------------------------
+  // PLACE STRUCTURES
+  // ----------------------------------------------
 
   socket.on("structure", s => {
     const me = players[socket.id];
@@ -285,11 +625,19 @@ io.on("connection", socket => {
     });
   });
 
+  // ----------------------------------------------
+  // DISCONNECT
+  // ----------------------------------------------
+
   socket.on("disconnect", () => {
     delete players[socket.id];
     io.emit("playerLeave", socket.id);
   });
 });
+
+// --------------------------------------------------
+// START SERVER
+// --------------------------------------------------
 
 const PORT = process.env.PORT || 3000;
 
